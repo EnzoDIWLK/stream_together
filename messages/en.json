@@ -118,5 +118,9 @@
 	"join_used": "This invite link was already used. Ask your partner to create a new one.",
 	"join_full": "This space already has two people.",
 	"join_own_invite": "This is your own invite link. Send it to your partner instead.",
-	"join_already_paired": "You already share a space with someone, so you can't join another one."
+	"join_already_paired": "You already share a space with someone, so you can't join another one.",
+	"space_paste_label": "Got a link from your partner? Paste it here",
+	"space_paste_hint": "The whole invite link, or just the code at its end.",
+	"space_paste_submit": "Join their space",
+	"space_paste_invalid": "That isn't an invite link. Paste the whole link your partner sent, starting with https://."
 }

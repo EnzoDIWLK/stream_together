@@ -118,5 +118,9 @@
 	"join_used": "这个邀请链接已被使用，请让对方重新创建一个。",
 	"join_full": "这个空间已经有两个人了。",
 	"join_own_invite": "这是你自己的邀请链接，请把它发给对方。",
-	"join_already_paired": "你已经和别人共享一个空间，不能再加入其他空间。"
+	"join_already_paired": "你已经和别人共享一个空间，不能再加入其他空间。",
+	"space_paste_label": "收到了对方的链接？粘贴到这里",
+	"space_paste_hint": "粘贴完整的邀请链接，或链接末尾的代码。",
+	"space_paste_submit": "加入对方的空间",
+	"space_paste_invalid": "这不是邀请链接。请粘贴对方发来的完整链接（以 https:// 开头）。"
 }

@@ -1,14 +1,31 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { hoursAhead, localTime } from '#lib/time/dual-time.js';
-	import { primaryButton, secondaryButton } from '#lib/ui/styles.js';
+	import { input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
+	import Field from '#lib/ui/Field.svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+
+	const pasteError = $derived(
+		!form?.problem
+			? null
+			: form.problem === 'invalid'
+				? m.space_paste_invalid()
+				: {
+						'not-found': m.join_not_found,
+						expired: m.join_expired,
+						used: m.join_used,
+						full: m.join_full,
+						'own-invite': m.join_own_invite,
+						'already-paired': m.join_already_paired
+					}[form.problem]()
+	);
 	const space = $derived(data.space);
 
 	let now = $state(new Date());
@@ -55,6 +72,40 @@
 			{/if}
 		</div>
 	</dl>
+
+	{#if !space.partner}
+		<form
+			method="POST"
+			action="?/join"
+			use:enhance
+			class="flex max-w-2xl flex-col gap-3 rounded-2xl border border-line bg-surface p-6"
+		>
+			<Field
+				id="partner-link"
+				label={m.space_paste_label()}
+				hint={m.space_paste_hint()}
+				error={pasteError}
+			>
+				{#snippet children({ id, describedBy, invalid })}
+					<div class="flex flex-wrap gap-3">
+						<input
+							{id}
+							name="link"
+							class="{input} min-w-0 flex-[1_1_260px]"
+							value={form?.link ?? ''}
+							placeholder="https://…/join/…"
+							autocomplete="off"
+							spellcheck="false"
+							required
+							aria-describedby={describedBy}
+							aria-invalid={invalid}
+						/>
+						<button type="submit" class={secondaryButton}>{m.space_paste_submit()}</button>
+					</div>
+				{/snippet}
+			</Field>
+		</form>
+	{/if}
 
 	<section class="flex flex-col items-start gap-3 rounded-2xl bg-band p-6 text-on-band sm:p-8">
 		<p class="m-0 text-on-band-muted">{m.space_room_hint()}</p>

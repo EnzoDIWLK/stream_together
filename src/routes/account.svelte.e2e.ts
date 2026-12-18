@@ -41,3 +41,34 @@ test('a wrong password is refused with a clear message', async ({ page }) => {
 		"That email and password don't match. Check both and try again."
 	);
 });
+
+test('someone who already has an account can paste the invite link in their space', async ({
+	browser
+}) => {
+	const stamp = Date.now();
+	const signUp = async (name: string, email: string) => {
+		const page = await (await browser.newContext()).newPage();
+		await page.goto('/signup');
+		await page.getByLabel('Your first name').fill(name);
+		await page.getByLabel('Email').fill(email);
+		await page.getByLabel('Password').fill('long enough secret');
+		await page.getByRole('button', { name: 'Create my account' }).click();
+		await expect(page.getByText('Waiting for your partner')).toBeVisible();
+		return page;
+	};
+	const enzo = await signUp('Enzo', `enzo-paste-${stamp}@example.com`);
+	const lin = await signUp('Lin', `lin-paste-${stamp}@example.cn`);
+
+	await enzo.goto('/space/invite');
+	await enzo.getByRole('button', { name: 'Create invite link' }).click();
+	const link = await enzo.getByLabel('Invite your partner').inputValue();
+
+	const box = lin.getByLabel('Got a link from your partner? Paste it here');
+	await box.fill('not a link');
+	await lin.getByRole('button', { name: 'Join their space' }).click();
+	await expect(lin.getByText("That isn't an invite link.", { exact: false })).toBeVisible();
+
+	await box.fill(link);
+	await lin.getByRole('button', { name: 'Join their space' }).click();
+	await expect(lin.getByText('You and Enzo share this space.')).toBeVisible();
+});
