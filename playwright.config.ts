@@ -15,7 +15,8 @@ export default defineConfig({
 				PORT: '4173',
 				HOST: '127.0.0.1',
 				ORIGIN: 'http://127.0.0.1:4173',
-				VITE_REALTIME_URL: 'ws://127.0.0.1:8787'
+				VITE_REALTIME_URL: 'ws://127.0.0.1:8787',
+				DATABASE_PATH: '.e2e/lamplight.db'
 			},
 			timeout: 120_000,
 			reuseExistingServer: !process.env.CI

@@ -28,3 +28,7 @@ test-results
 src/lib/paraglide
 project.inlang/cache/
 playwright-report
+
+# Local database
+/data
+.e2e
