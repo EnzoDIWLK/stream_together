@@ -3,8 +3,8 @@ import { startRealtimeServer, type RealtimeServer } from '../../../realtime/serv
 import { RoomSession } from './room-session.svelte';
 
 /** Just enough of <video> for the session: position, play/pause, and when each happened. */
-class FakeVideo {
-	readyState = 1;
+class FakeVideo extends EventTarget {
+	readyState = 4;
 	duration = 7_200;
 	currentTime = 0;
 	paused = true;
@@ -37,7 +37,10 @@ const sessions: RoomSession[] = [];
 
 beforeAll(() => {
 	// Node has WebSocket but no DOM; the session only needs this constant.
-	(globalThis as Record<string, unknown>).HTMLMediaElement ??= { HAVE_METADATA: 1 };
+	(globalThis as Record<string, unknown>).HTMLMediaElement ??= {
+		HAVE_METADATA: 1,
+		HAVE_FUTURE_DATA: 3
+	};
 });
 afterEach(async () => {
 	sessions.splice(0).forEach((s) => s.disconnect());
@@ -76,6 +79,46 @@ describe('RoomSession with a real realtime server', () => {
 		expect(Math.abs((enzo.video.pausedAt ?? 0) - (lin.video.pausedAt ?? 0))).toBeLessThan(60);
 		expect(enzo.session.anchor?.playing).toBe(false);
 		expect(lin.session.anchor?.pos).toBe(enzo.session.anchor?.pos);
+	});
+
+	it('pauses both when one video stalls, and resumes both when it recovers', async () => {
+		server = await startRealtimeServer(0);
+		const enzo = await join('stall-test', 'Enzo');
+		const lin = await join('stall-test', 'Lin');
+		await until(() => enzo.session.partner !== null);
+		enzo.session.play();
+		await until(() => !enzo.video.paused && !lin.video.paused);
+
+		// Lin's connection can't keep up: her video stalls for longer than the grace period.
+		lin.video.readyState = 2;
+		lin.video.dispatchEvent(new Event('waiting'));
+		await until(() => enzo.video.paused && lin.video.paused);
+		expect(enzo.session.anchor).toMatchObject({
+			playing: false,
+			reason: 'buffering',
+			by: lin.session.me?.id
+		});
+
+		// It catches up: both start again on their own.
+		lin.video.readyState = 4;
+		lin.video.dispatchEvent(new Event('canplay'));
+		await until(() => !enzo.video.paused && !lin.video.paused);
+		expect(enzo.session.anchor).toMatchObject({ playing: true, reason: 'user' });
+	});
+
+	it('ignores a short hiccup', async () => {
+		server = await startRealtimeServer(0);
+		const enzo = await join('hiccup-test', 'Enzo');
+		await join('hiccup-test', 'Lin');
+		enzo.session.play();
+		await until(() => !enzo.video.paused);
+		enzo.video.readyState = 2;
+		enzo.video.dispatchEvent(new Event('waiting'));
+		await wait(200);
+		enzo.video.readyState = 4;
+		enzo.video.dispatchEvent(new Event('canplay'));
+		await wait(900);
+		expect(enzo.session.anchor?.playing).toBe(true);
 	});
 
 	it('tells each side about the other side’s film', async () => {

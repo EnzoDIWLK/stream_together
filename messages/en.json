@@ -47,5 +47,19 @@
 	"film_unknown": "Same length, but the pictures couldn't be compared (the video link doesn't allow it).",
 	"play_anyway": "Play anyway",
 	"room_film_choose": "Choose a file",
-	"room_film_change": "Change film"
+	"room_film_change": "Change film",
+	"call_start": "Start video call",
+	"call_end": "End call",
+	"call_mute": "Mute microphone",
+	"call_unmute": "Unmute microphone",
+	"call_camera_off": "Turn camera off",
+	"call_camera_on": "Turn camera on",
+	"call_connecting": "Connecting the call…",
+	"call_waiting": "Your camera is on. The call starts when your partner joins.",
+	"call_failed": "The call couldn't connect. Check your network; it keeps trying.",
+	"call_denied": "Allow the camera and microphone for this site in your browser, then try again.",
+	"call_you": "You",
+	"call_move": "Video call. Drag, or use the arrow keys, to move it to another corner.",
+	"buffer_waiting": "Waiting for {name}'s video to load…",
+	"buffer_self": "Your video is loading. It restarts for both of you when ready."
 }

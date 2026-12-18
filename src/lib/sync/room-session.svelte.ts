@@ -1,6 +1,7 @@
 import type {
 	Anchor,
 	ClientMessage,
+	IceServer,
 	MediaInfo,
 	Peer,
 	ServerMessage
@@ -14,6 +15,8 @@ export type SyncState = 'waiting' | 'in-sync' | 'catching-up';
 const FIRST_PINGS = 8;
 const PING_EVERY_MS = 10_000;
 const DRIFT_CHECK_MS = 1_000;
+/** A stall shorter than this is ignored: short hiccups right after a seek are normal. */
+const STALL_GRACE_MS = 700;
 
 /**
  * One person's connection to a movie room. It keeps a shared clock with the realtime server,
@@ -46,6 +49,8 @@ export class RoomSession {
 	#driftTimer: ReturnType<typeof setInterval> | undefined;
 	#applyTimer: ReturnType<typeof setTimeout> | undefined;
 	#retry = 0;
+	#stallTimer: ReturnType<typeof setTimeout> | undefined;
+	#pausedForStall = false;
 	#closedByUser = false;
 
 	/** Shared (server) clock time in ms. */
@@ -69,11 +74,52 @@ export class RoomSession {
 		this.status = 'closed';
 	}
 
+	/** TURN/STUN servers for the video call, handed out by the realtime server on joining. */
+	iceServers = $state<IceServer[]>([]);
+	/** Called with each video-call message from the partner. */
+	onSignal: ((data: unknown) => void) | null = null;
+
+	/** Sends a video-call message (offer, answer, network candidate) to the partner. */
+	sendSignal(data: unknown) {
+		this.#send({ t: 'signal', data });
+	}
+
 	/** Gives the session the page's <video>. Call again with null when it goes away. */
 	attach(video: HTMLVideoElement | null) {
+		this.#video?.removeEventListener('waiting', this.#onStall);
+		this.#video?.removeEventListener('canplay', this.#onRecovered);
 		this.#video = video;
-		if (video) this.#applyAnchor();
+		if (!video) return;
+		video.addEventListener('waiting', this.#onStall);
+		video.addEventListener('canplay', this.#onRecovered);
+		this.#applyAnchor();
 	}
+
+	/** This side's video stalled while playing: after a short grace period, pause for both. */
+	#onStall = () => {
+		clearTimeout(this.#stallTimer);
+		this.#stallTimer = setTimeout(() => {
+			const video = this.#video;
+			const anchor = this.anchor;
+			if (!video || !anchor?.playing || this.sharedNow() < anchor.at) return;
+			if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
+			this.#pausedForStall = true;
+			this.#control('pause', video.currentTime, 'buffering');
+		}, STALL_GRACE_MS);
+	};
+
+	/** This side can play again: resume for both if the pause was ours and nobody changed it since. */
+	#onRecovered = () => {
+		clearTimeout(this.#stallTimer);
+		const anchor = this.anchor;
+		if (!this.#pausedForStall || !anchor) return;
+		if (anchor.playing || anchor.reason !== 'buffering' || anchor.by !== this.me?.id) {
+			this.#pausedForStall = false;
+			return;
+		}
+		this.#pausedForStall = false;
+		this.#control('play', anchor.pos);
+	};
 
 	/** This side's film details, as last reported to the partner. */
 	myMedia = $state<MediaInfo | null>(null);
@@ -144,6 +190,7 @@ export class RoomSession {
 			case 'welcome':
 				this.status = 'connected';
 				this.me = msg.you;
+				this.iceServers = msg.iceServers;
 				this.partner = msg.peers[0] ?? null;
 				this.partnerMedia = this.partner ? (msg.media[this.partner.id] ?? null) : null;
 				if (msg.anchor) this.#setAnchor(msg.anchor);
@@ -182,6 +229,7 @@ export class RoomSession {
 				}
 				break;
 			case 'signal':
+				this.onSignal?.(msg.data);
 				break;
 		}
 	}
@@ -206,8 +254,9 @@ export class RoomSession {
 		return this.#video?.currentTime ?? 0;
 	}
 
-	#control(action: 'play' | 'pause' | 'seek', pos: number) {
-		this.#send({ t: 'control', action, pos, at: this.#scheduledAt() });
+	#control(action: 'play' | 'pause' | 'seek', pos: number, reason: 'user' | 'buffering' = 'user') {
+		if (reason === 'user') this.#pausedForStall = false;
+		this.#send({ t: 'control', action, pos, at: this.#scheduledAt(), reason });
 	}
 
 	#setAnchor(anchor: Anchor) {
@@ -235,6 +284,12 @@ export class RoomSession {
 	}
 
 	#checkDrift() {
+		if (
+			this.#pausedForStall &&
+			(this.#video?.readyState ?? 0) >= HTMLMediaElement.HAVE_FUTURE_DATA
+		) {
+			this.#onRecovered();
+		}
 		const video = this.#video;
 		const anchor = this.anchor;
 		if (!video || !anchor) {
@@ -263,6 +318,7 @@ export class RoomSession {
 		clearInterval(this.#pingTimer);
 		clearInterval(this.#driftTimer);
 		clearTimeout(this.#applyTimer);
+		clearTimeout(this.#stallTimer);
 	}
 }
 

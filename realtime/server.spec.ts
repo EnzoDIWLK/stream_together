@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
 import {
+	iceServersFor,
 	parseClientMessage,
 	startRealtimeServer,
 	type RealtimeServer,
@@ -10,7 +12,12 @@ let server: RealtimeServer;
 const sockets: WebSocket[] = [];
 
 beforeEach(async () => {
-	server = await startRealtimeServer(0, () => 1_000_000);
+	server = await startRealtimeServer(0, () => 1_000_000, {
+		stun: ['stun:turn.test:3478'],
+		turn: ['turn:turn.test:3478'],
+		secret: 's3cret',
+		ttlSeconds: 3600
+	});
 });
 afterEach(async () => {
 	for (const ws of sockets.splice(0)) ws.close();
@@ -60,7 +67,7 @@ describe('realtime server', () => {
 		expect((await a.next('peer-joined')).peer.name).toBe('Lin');
 
 		a.send({ t: 'control', action: 'play', pos: 2530, at: 1_000_500 });
-		const anchor = { playing: true, pos: 2530, at: 1_000_500, by: welcomeA.you.id };
+		const anchor = { playing: true, pos: 2530, at: 1_000_500, by: welcomeA.you.id, reason: 'user' };
 		expect((await a.next('control')).anchor).toEqual(anchor);
 		expect((await b.next('control')).anchor).toEqual(anchor);
 	});
@@ -74,6 +81,25 @@ describe('realtime server', () => {
 		const b = await client();
 		b.send({ t: 'join', room: 'room-1', name: 'B' });
 		expect((await b.next('welcome')).anchor).toMatchObject({ playing: false, pos: 60 });
+	});
+
+	it('passes on why playback paused', async () => {
+		const a = await client();
+		a.send({ t: 'join', room: 'room-4', name: 'A' });
+		await a.next('welcome');
+		a.send({ t: 'control', action: 'pause', pos: 12, at: 1_000_000, reason: 'buffering' });
+		expect((await a.next('control')).anchor).toMatchObject({ playing: false, reason: 'buffering' });
+	});
+
+	it('gives joined people TURN credentials, and only them', async () => {
+		const a = await client();
+		a.send({ t: 'join', room: 'room-5', name: 'A' });
+		const { iceServers } = await a.next('welcome');
+		expect(iceServers[0]).toEqual({ urls: ['stun:turn.test:3478'] });
+		expect(iceServers[1]).toMatchObject({
+			urls: ['turn:turn.test:3478'],
+			username: '4600:lamplight'
+		});
 	});
 
 	it('keeps rooms to two people', async () => {
@@ -93,6 +119,25 @@ describe('realtime server', () => {
 		await a.next('welcome');
 		a.send({ t: 'control', action: 'play', pos: 0, at: 1_000_000 + 60_000 });
 		expect(await a.next('error')).toEqual({ t: 'error', code: 'bad-message' });
+	});
+});
+
+describe('iceServersFor', () => {
+	it('signs TURN credentials the way coturn expects', () => {
+		const [stun, turn] = iceServersFor(
+			{ stun: ['stun:x:3478'], turn: ['turns:x:5349'], secret: 'abc', ttlSeconds: 60 },
+			10_000
+		);
+		expect(stun).toEqual({ urls: ['stun:x:3478'] });
+		expect(turn?.username).toBe('70:lamplight');
+		expect(turn?.credential).toBe(
+			createHmac('sha1', 'abc').update('70:lamplight').digest('base64')
+		);
+	});
+	it('leaves TURN out without a secret, and never adds a default STUN server', () => {
+		expect(iceServersFor({ stun: [], turn: ['turn:x'], secret: null, ttlSeconds: 60 }, 0)).toEqual(
+			[]
+		);
 	});
 });
 

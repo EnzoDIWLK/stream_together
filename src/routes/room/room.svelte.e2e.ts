@@ -23,3 +23,37 @@ test('the room page lets you start a new room', async ({ page }) => {
 	await page.getByRole('button', { name: 'Start a new room' }).click();
 	await expect(page).toHaveURL(/\/room\/[a-z]+-[a-z]+-[a-z2-9]{8}$/);
 });
+
+test('the video call reaches the partner (fake camera)', async ({ browser, browserName }) => {
+	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	const code = `call-${Date.now()}`;
+	const contextOptions = { permissions: ['camera', 'microphone'] };
+	const enzo = await (await browser.newContext(contextOptions)).newPage();
+	const lin = await (await browser.newContext(contextOptions)).newPage();
+
+	for (const [page, name] of [
+		[enzo, 'Enzo'],
+		[lin, 'Lin']
+	] as const) {
+		await page.goto(`/room/${code}`);
+		await page.getByLabel('Your name').fill(name);
+		await page.getByRole('button', { name: 'Enter the room' }).click();
+	}
+	await expect(enzo.getByText('Lin is here')).toBeVisible();
+
+	await enzo.getByRole('button', { name: 'Start video call' }).click();
+	await expect(enzo.getByRole('button', { name: 'End call' })).toBeVisible();
+
+	// Lin hasn't turned her camera on, but Enzo's picture reaches her.
+	await expect(lin.locator('figcaption', { hasText: 'Enzo' })).toBeVisible({ timeout: 20_000 });
+	await expect
+		.poll(
+			() =>
+				lin
+					.locator('figure video')
+					.first()
+					.evaluate((v: HTMLVideoElement) => v.videoWidth),
+			{ timeout: 20_000 }
+		)
+		.toBeGreaterThan(0);
+});

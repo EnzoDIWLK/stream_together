@@ -21,6 +21,12 @@ export default defineConfig({
 			reuseExistingServer: !process.env.CI
 		}
 	],
-	use: { baseURL: 'http://127.0.0.1:4173' },
+	use: {
+		baseURL: 'http://127.0.0.1:4173',
+		// A fake camera and microphone so the video call can be tested without hardware.
+		launchOptions: {
+			args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+		}
+	},
 	testMatch: '**/*.e2e.{ts,js}'
 });

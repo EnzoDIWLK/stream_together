@@ -7,9 +7,17 @@
 	import { compareFilms, fileFingerprint, type FilmPrint } from '#lib/sync/fingerprint.js';
 	import { captureFramePrints } from '#lib/sync/frames.js';
 	import { formatPosition } from '#lib/time/format.js';
+	import { CallSession } from '#lib/call/call-session.svelte.js';
+	import CallTiles from '#lib/call/CallTiles.svelte';
 
 	const code = $derived(page.params.code ?? '');
 	const session = new RoomSession();
+	const call = new CallSession(session);
+
+	// Start, restart or end the call as the partner joins, reconnects or leaves.
+	$effect(() => {
+		call.partnerChanged(session.partner?.id ?? null);
+	});
 
 	let name = $state(readName());
 	let joined = $state(false);
@@ -131,6 +139,7 @@
 	});
 
 	onDestroy(() => {
+		call.stop();
 		session.disconnect();
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
 	});
@@ -145,6 +154,24 @@
 	const blocked = $derived(
 		!override &&
 			(filmCheck === 'checking' || filmCheck === 'different' || filmCheck === 'different-length')
+	);
+	const bufferText = $derived(
+		session.anchor && !session.anchor.playing && session.anchor.reason === 'buffering'
+			? session.anchor.by === session.me?.id
+				? m.buffer_self()
+				: m.buffer_waiting({ name: session.partner?.name ?? '' })
+			: null
+	);
+	const callText = $derived(
+		call.status === 'connecting'
+			? m.call_connecting()
+			: call.status === 'waiting'
+				? m.call_waiting()
+				: call.status === 'failed'
+					? m.call_failed()
+					: call.status === 'denied'
+						? m.call_denied()
+						: null
 	);
 	const statusText = $derived(
 		session.status === 'connecting'
@@ -262,7 +289,73 @@
 			{/if}
 		</div>
 
+		<div class="flex flex-wrap items-center gap-3" aria-live="polite">
+			{#if call.status === 'off' || call.status === 'denied'}
+				<button
+					type="button"
+					class="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-line-strong px-5 font-semibold"
+					onclick={() => void call.start()}
+					disabled={session.status !== 'connected'}
+				>
+					<svg
+						width="18"
+						height="18"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<rect x="2" y="6" width="14" height="12" rx="2" /><path d="M16 10l6-3v10l-6-3" />
+					</svg>
+					{m.call_start()}
+				</button>
+			{:else}
+				<button
+					type="button"
+					class="min-h-11 rounded-full border-[1.5px] border-line-strong px-4 font-semibold"
+					aria-pressed={!call.micOn}
+					onclick={() => call.toggleMic()}
+				>
+					{call.micOn ? m.call_mute() : m.call_unmute()}
+				</button>
+				<button
+					type="button"
+					class="min-h-11 rounded-full border-[1.5px] border-line-strong px-4 font-semibold"
+					aria-pressed={!call.cameraOn}
+					onclick={() => call.toggleCamera()}
+				>
+					{call.cameraOn ? m.call_camera_off() : m.call_camera_on()}
+				</button>
+				<button
+					type="button"
+					class="min-h-11 rounded-full bg-[var(--clay-700)] px-4 font-semibold text-[var(--linen-50)]"
+					onclick={() => call.stop()}
+				>
+					{m.call_end()}
+				</button>
+			{/if}
+			{#if callText}
+				<span
+					class="text-sm {call.status === 'failed' || call.status === 'denied'
+						? 'text-ink-error'
+						: 'text-ink-3'}"
+				>
+					{callText}
+				</span>
+			{/if}
+		</div>
+
 		{#if !src}
+			<CallTiles
+				{call}
+				youLabel={m.call_you()}
+				partnerLabel={session.partner?.name ?? ''}
+				moveLabel={m.call_move()}
+				floating={false}
+			/>
 			<section
 				class="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
 				aria-labelledby="film-title"
@@ -321,6 +414,19 @@
 		{:else}
 			<section class="flex flex-col gap-3 rounded-2xl bg-band p-3 text-on-band sm:p-4">
 				<div class="relative overflow-hidden rounded-xl bg-black">
+					<CallTiles
+						{call}
+						youLabel={m.call_you()}
+						partnerLabel={session.partner?.name ?? ''}
+						moveLabel={m.call_move()}
+					/>
+					{#if bufferText}
+						<p
+							class="absolute inset-x-0 bottom-0 z-10 m-0 bg-black/60 px-4 py-2 text-center text-sm"
+						>
+							{bufferText}
+						</p>
+					{/if}
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video
 						bind:this={video}

@@ -10,7 +10,7 @@
  * It never sees the film itself. Run with: node --experimental-strip-types realtime/server.ts
  */
 import { createServer, type Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 
@@ -23,8 +23,58 @@ export interface Anchor {
 	pos: number;
 	/** Shared-clock time in ms (server clock) when this anchor takes effect. */
 	at: number;
-	/** Peer id of whoever pressed the button. */
+	/** Peer id of whoever pressed the button (or whose video was buffering). */
 	by: string;
+	/** Why playback changed: someone pressed a button, or a video stalled. */
+	reason: 'user' | 'buffering';
+}
+
+/** One entry of RTCConfiguration.iceServers. */
+export interface IceServer {
+	urls: string[];
+	username?: string;
+	credential?: string;
+}
+
+export interface IceConfig {
+	/** STUN addresses, e.g. stun:turn.example.com:3478. No Google STUN: it is blocked in China. */
+	stun: string[];
+	/** TURN addresses, e.g. turn:turn.example.com:3478?transport=udp, turns:turn.example.com:5349. */
+	turn: string[];
+	/** Shared secret, the same as coturn's static-auth-secret. */
+	secret: string | null;
+	/** How long the TURN credentials stay valid, in seconds. */
+	ttlSeconds: number;
+}
+
+/** Reads the ICE settings from STUN_URLS, TURN_URLS, TURN_SECRET and TURN_TTL. */
+export function iceConfigFromEnv(env: NodeJS.ProcessEnv = process.env): IceConfig {
+	const list = (v: string | undefined) =>
+		(v ?? '')
+			.split(',')
+			.map((x) => x.trim())
+			.filter(Boolean);
+	return {
+		stun: list(env.STUN_URLS),
+		turn: list(env.TURN_URLS),
+		secret: env.TURN_SECRET || null,
+		ttlSeconds: Number(env.TURN_TTL ?? 12 * 3600)
+	};
+}
+
+/**
+ * ICE servers for one person. TURN credentials follow coturn's "use-auth-secret" scheme:
+ * username "<expiry>:lamplight", credential base64(HMAC-SHA1(secret, username)).
+ */
+export function iceServersFor(config: IceConfig, nowMs: number): IceServer[] {
+	const servers: IceServer[] = [];
+	if (config.stun.length) servers.push({ urls: config.stun });
+	if (config.turn.length && config.secret) {
+		const username = `${Math.floor(nowMs / 1000) + config.ttlSeconds}:lamplight`;
+		const credential = createHmac('sha1', config.secret).update(username).digest('base64');
+		servers.push({ urls: config.turn, username, credential });
+	}
+	return servers;
 }
 
 export interface MediaInfo {
@@ -47,7 +97,13 @@ export interface Peer {
 export type ClientMessage =
 	| { t: 'join'; room: string; name: string }
 	| { t: 'ping'; id: number; c: number }
-	| { t: 'control'; action: 'play' | 'pause' | 'seek'; pos: number; at: number }
+	| {
+			t: 'control';
+			action: 'play' | 'pause' | 'seek';
+			pos: number;
+			at: number;
+			reason: 'user' | 'buffering';
+	  }
 	| ({ t: 'media' } & MediaInfo)
 	| { t: 'signal'; data: unknown };
 
@@ -58,6 +114,7 @@ export type ServerMessage =
 			peers: Peer[];
 			anchor: Anchor | null;
 			media: Record<string, MediaInfo>;
+			iceServers: IceServer[];
 	  }
 	| { t: 'pong'; id: number; c: number; s: number }
 	| { t: 'peer-joined'; peer: Peer }
@@ -109,7 +166,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 				isFiniteNumber(o.pos) &&
 				o.pos >= 0 &&
 				isFiniteNumber(o.at)
-				? { t: 'control', action: o.action, pos: o.pos, at: o.at }
+				? {
+						t: 'control',
+						action: o.action,
+						pos: o.pos,
+						at: o.at,
+						reason: o.reason === 'buffering' ? 'buffering' : 'user'
+					}
 				: null;
 		case 'media': {
 			const durationOk = o.duration === null || (isFiniteNumber(o.duration) && o.duration >= 0);
@@ -147,7 +210,8 @@ export interface RealtimeServer {
 
 export function startRealtimeServer(
 	port = 0,
-	now: () => number = Date.now
+	now: () => number = Date.now,
+	ice: IceConfig = iceConfigFromEnv()
 ): Promise<RealtimeServer> {
 	const rooms = new Map<string, Room>();
 	const http: Server = createServer((req, res) => {
@@ -199,7 +263,8 @@ export function startRealtimeServer(
 					you: peer,
 					peers: others,
 					anchor: room.anchor,
-					media: Object.fromEntries(room.media)
+					media: Object.fromEntries(room.media),
+					iceServers: iceServersFor(ice, now())
 				});
 				broadcast(room, { t: 'peer-joined', peer }, ws);
 				return;
@@ -219,7 +284,7 @@ export function startRealtimeServer(
 						: msg.action === 'pause'
 							? false
 							: (room.anchor?.playing ?? false);
-				room.anchor = { playing, pos: msg.pos, at: msg.at, by: peer.id };
+				room.anchor = { playing, pos: msg.pos, at: msg.at, by: peer.id, reason: msg.reason };
 				// Everyone, sender included, applies the same anchor at the same shared time.
 				broadcast(room, { t: 'control', anchor: room.anchor });
 				return;

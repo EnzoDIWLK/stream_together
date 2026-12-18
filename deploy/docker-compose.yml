@@ -1,0 +1,73 @@
+# Lamplight on one server. Fill in deploy/.env (see .env.example), then:
+#   docker compose --env-file .env up -d --build
+name: lamplight
+
+services:
+  web:
+    build: ..
+    restart: unless-stopped
+    environment:
+      PORT: '3000'
+      ORIGIN: https://${DOMAIN}
+    expose: ['3000']
+
+  realtime:
+    build: ..
+    restart: unless-stopped
+    command: ['node', '--experimental-strip-types', 'realtime/server.ts']
+    environment:
+      PORT: '8787'
+      STUN_URLS: stun:${DOMAIN}:3478
+      TURN_URLS: turn:${DOMAIN}:3478?transport=udp,turn:${DOMAIN}:3478?transport=tcp,turns:${DOMAIN}:5349?transport=tcp
+      TURN_SECRET: ${TURN_SECRET}
+    expose: ['8787']
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, realtime]
+
+  # TURN relay for the video call when a direct connection is blocked.
+  # Host networking: TURN needs many UDP ports and the server's real IP.
+  coturn:
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - caddy_data:/certs:ro
+    command:
+      - -n
+      - --listening-port=3478
+      - --tls-listening-port=5349
+      - --min-port=49160
+      - --max-port=49400
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --realm=${DOMAIN}
+      - --external-ip=${PUBLIC_IP}
+      # Reuse the certificate Caddy obtained for the domain.
+      - --cert=/certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}/${DOMAIN}.crt
+      - --pkey=/certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}/${DOMAIN}.key
+      - --no-cli
+      - --no-multicast-peers
+      # Never relay to private networks (protects the server's own network).
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+    depends_on: [caddy]
+
+volumes:
+  caddy_data:
+  caddy_config:
