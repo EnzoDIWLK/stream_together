@@ -21,11 +21,13 @@
 	class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-10"
 >
 	<a href={resolve('/')} class="font-display text-2xl text-ink no-underline">{m.site_name()}</a>
+	<a href={resolve(localizeHref('/room') as Path)} class="py-2 text-sm text-ink">{m.nav_room()}</a>
 	<nav aria-label={m.language()} class="flex gap-4 text-sm">
 		{#each locales as locale (locale)}
 			<a
 				href={resolve(localizeHref(page.url.pathname, { locale }) as Path)}
 				hreflang={locale}
+				data-sveltekit-reload
 				aria-current={locale === getLocale() ? 'true' : undefined}
 				class="py-2 text-ink aria-[current]:font-semibold"
 			>

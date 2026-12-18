@@ -23,7 +23,9 @@
 		"test:watch": "vitest",
 		"test:e2e": "playwright test",
 		"smoke": "node scripts/smoke.mjs",
-		"ci:local": "npm ci && npm run check:peers && npm run check:deps && npm run audit && npm run lint && npm run check && npm run build && npm run smoke && npm test"
+		"ci:local": "npm ci && npm run check:peers && npm run check:deps && npm run audit && npm run lint && npm run check && npm run build && npm run smoke && npm test",
+		"dev:realtime": "node --experimental-strip-types realtime/server.ts",
+		"realtime": "node --experimental-strip-types realtime/server.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -36,6 +38,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^22",
+		"@types/ws": "^8.18.2",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.24.1",
@@ -54,7 +57,8 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/figtree": "^5.3.1",
-		"@fontsource-variable/fraunces": "^5.3.2"
+		"@fontsource-variable/fraunces": "^5.3.2",
+		"ws": "^8.23.3"
 	},
 	"license": "AGPL-3.0-only",
 	"description": "Lamplight: a private space for long-distance couples to watch films together.",

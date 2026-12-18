@@ -1,6 +1,9 @@
 <script lang="ts">
+	import type { Path } from '$app/types';
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
+	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { hoursAhead, localTime } from '#lib/time/dual-time.js';
 
 	const here = 'Europe/Paris';
@@ -19,6 +22,12 @@
 			{m.hero_title()}
 		</h1>
 		<p class="max-w-[34em] text-lg text-ink-2">{m.hero_body()}</p>
+		<a
+			href={resolve(localizeHref('/room') as Path)}
+			class="self-start rounded-full bg-inverse px-6 py-3.5 font-semibold text-on-inverse no-underline"
+		>
+			{m.home_cta()}
+		</a>
 		<p class="text-sm text-ink-3">{m.coming_soon()}</p>
 	</div>
 

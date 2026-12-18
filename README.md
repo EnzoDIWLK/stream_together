@@ -21,10 +21,16 @@ You need Node.js 22.12 or newer (`.nvmrc` pins the version CI uses).
 
 ```sh
 npm install
-npm run dev
+npm run dev:realtime   # terminal 1: realtime service on :8787
+npm run dev            # terminal 2: the site on :5173
 ```
 
-The site runs at http://localhost:5173, the Chinese version at `/zh`.
+The site runs at http://localhost:5173, the Chinese version at `/zh`, the movie room at `/room`.
+
+## Deploying
+
+See [deploy/README.md](deploy/README.md): one Docker Compose file runs the site, the realtime
+service, the TURN relay (coturn) and HTTPS (Caddy) on a single server.
 
 ## Run every CI check locally
 
@@ -54,7 +60,11 @@ Dependabot opens weekly pull requests for npm packages and GitHub Actions.
 ```
 messages/              English and Chinese text
 project.inlang/        translation project settings (plugins load from node_modules, no CDN)
+deploy/                Docker Compose, Caddy and coturn setup for a server
+realtime/              realtime service: rooms, shared clock, playback anchor, call signalling
 scripts/               CI helpers: dependency check and smoke test
+src/lib/call/          video call (WebRTC) and its floating tiles
+src/lib/sync/          shared clock, playback sync, same-film fingerprints
 src/lib/styles/        design tokens (light and dark), same names as the Figma variables
 src/lib/time/          time-zone helpers for the two clocks
 src/routes/            pages

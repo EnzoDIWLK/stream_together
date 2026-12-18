@@ -1,12 +1,32 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-	webServer: {
-		command: 'npm run build && node build',
-		port: 4173,
-		env: { PORT: '4173', HOST: '127.0.0.1', ORIGIN: 'http://127.0.0.1:4173' },
-		reuseExistingServer: !process.env.CI
+	webServer: [
+		{
+			command: 'npm run realtime',
+			port: 8787,
+			reuseExistingServer: !process.env.CI
+		},
+		{
+			// The built site connects to the realtime service on port 8787 (see VITE_REALTIME_URL).
+			command: 'npm run build && node build',
+			port: 4173,
+			env: {
+				PORT: '4173',
+				HOST: '127.0.0.1',
+				ORIGIN: 'http://127.0.0.1:4173',
+				VITE_REALTIME_URL: 'ws://127.0.0.1:8787'
+			},
+			timeout: 120_000,
+			reuseExistingServer: !process.env.CI
+		}
+	],
+	use: {
+		baseURL: 'http://127.0.0.1:4173',
+		// A fake camera and microphone so the video call can be tested without hardware.
+		launchOptions: {
+			args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+		}
 	},
-	use: { baseURL: 'http://127.0.0.1:4173' },
 	testMatch: '**/*.e2e.{ts,js}'
 });
