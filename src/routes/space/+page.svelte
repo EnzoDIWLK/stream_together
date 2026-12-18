@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import { m } from '#lib/paraglide/messages.js';
@@ -44,6 +45,34 @@
 	onMount(() => {
 		const id = setInterval(() => (now = new Date()), 30_000);
 		return () => clearInterval(id);
+	});
+
+	// Live updates: when either of you changes something, reload the page's data.
+	onMount(() => {
+		let pending: ReturnType<typeof setTimeout> | undefined;
+		// Several changes in a row (or our own form's reload) trigger one refresh.
+		const refresh = () => {
+			clearTimeout(pending);
+			pending = setTimeout(() => void invalidateAll(), 150);
+		};
+		const events = new EventSource(resolve('/space/events'));
+		let dropped = false;
+		events.addEventListener('message', refresh);
+		events.addEventListener('error', () => (dropped = true));
+		// After a dropped connection (sleep, network change), catch up on what was missed.
+		events.addEventListener('open', () => {
+			if (dropped) refresh();
+			dropped = false;
+		});
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') refresh();
+		};
+		document.addEventListener('visibilitychange', onVisible);
+		return () => {
+			clearTimeout(pending);
+			events.close();
+			document.removeEventListener('visibilitychange', onVisible);
+		};
 	});
 	const city = (tz: string) => tz.split('/').at(-1)?.replaceAll('_', ' ') ?? tz;
 	const roomHref = $derived(resolve(localizeHref(`/room/${space.roomCode}`) as Path));

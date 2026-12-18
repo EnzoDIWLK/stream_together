@@ -32,3 +32,21 @@ test('a plan without a name is refused with a reason', async ({ browser }) => {
 	await enzo.getByRole('button', { name: 'Add plan' }).click();
 	await expect(enzo.getByText('Give the plan a name', { exact: false })).toBeVisible();
 });
+
+test("a partner's changes appear without reloading", async ({ browser }) => {
+	const { enzo, lin } = await couple(browser);
+	await enzo.goto('/space');
+	await expect(enzo.getByText('No visit planned yet', { exact: false })).toBeVisible();
+	// Let Enzo's page open its live-update stream.
+	await enzo.waitForTimeout(500);
+
+	await lin.getByLabel('What').fill('Lin lands in Toulouse');
+	await lin.getByLabel('When').fill('2030-01-24T15:40');
+	await lin.getByRole('button', { name: 'Add plan' }).click();
+	await lin.getByLabel('Film to watch').fill('Spirited Away');
+	await lin.getByRole('button', { name: 'Add film' }).click();
+
+	// No reload on Enzo's side.
+	await expect(enzo.getByText('Until Lin lands in Toulouse')).toBeVisible();
+	await expect(enzo.getByText('Spirited Away')).toBeVisible();
+});

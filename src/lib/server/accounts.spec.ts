@@ -100,7 +100,7 @@ describe('invites', () => {
 		const code = invite?.code ?? '';
 		expect(readInvite(db, code)).toMatchObject({ ok: true, inviterName: 'Enzo' });
 
-		expect(acceptInvite(db, linId, code)).toEqual({ ok: true });
+		expect(acceptInvite(db, linId, code)).toMatchObject({ ok: true });
 		const space = getSpace(db, enzoId);
 		expect(space?.partner?.name).toBe('Lin');
 		expect(getSpace(db, linId)?.id).toBe(space?.id);

@@ -5,6 +5,7 @@ import { acceptInvite, getSpace } from '#lib/server/accounts.js';
 import { requireUser } from '#lib/server/auth.js';
 import { db } from '#lib/server/db.js';
 import { field } from '#lib/server/form.js';
+import { spaceChanged } from '#lib/server/space-events.js';
 import {
 	addFilm,
 	addPlan,
@@ -55,6 +56,7 @@ export const actions: Actions = {
 		if (!code) return fail(400, { link: pasted, problem: 'invalid' as const });
 		const result = acceptInvite(db(), user.id, code);
 		if (!result.ok) return fail(409, { link: pasted, problem: result.problem });
+		spaceChanged(result.spaceId);
 		redirect(303, localizeHref('/space'));
 	},
 
@@ -74,12 +76,15 @@ export const actions: Actions = {
 		if (!title) return fail(400, { plan: { ...values, problem: 'title' as const } });
 		if (startsAt === null) return fail(400, { plan: { ...values, problem: 'when' as const } });
 		addPlan(db(), space.id, space.me.id, { kind, title, startsAt });
+		spaceChanged(space.id);
 		return { planAdded: true };
 	},
 
 	deletePlan: async (event) => {
 		const space = spaceOf(event);
-		deletePlan(db(), space.id, field(await event.request.formData(), 'id'));
+		if (deletePlan(db(), space.id, field(await event.request.formData(), 'id'))) {
+			spaceChanged(space.id);
+		}
 	},
 
 	addFilm: async (event) => {
@@ -88,18 +93,23 @@ export const actions: Actions = {
 		const title = cleanTitle(raw);
 		if (!title) return fail(400, { film: { title: raw, problem: 'title' as const } });
 		addFilm(db(), space.id, space.me.id, title);
+		spaceChanged(space.id);
 		return { filmAdded: true };
 	},
 
 	watched: async (event) => {
 		const space = spaceOf(event);
 		const form = await event.request.formData();
-		setWatched(db(), space.id, field(form, 'id'), field(form, 'watched') === 'yes');
+		if (setWatched(db(), space.id, field(form, 'id'), field(form, 'watched') === 'yes')) {
+			spaceChanged(space.id);
+		}
 	},
 
 	removeFilm: async (event) => {
 		const space = spaceOf(event);
-		removeFilm(db(), space.id, field(await event.request.formData(), 'id'));
+		if (removeFilm(db(), space.id, field(await event.request.formData(), 'id'))) {
+			spaceChanged(space.id);
+		}
 	},
 
 	/** My usual free hours, in my own time. */
@@ -110,5 +120,6 @@ export const actions: Actions = {
 		const to = Number(field(form, 'to'));
 		if (!validFreeHours(from, to)) return fail(400, { hoursProblem: true });
 		setFreeHours(db(), space.me.id, { from, to });
+		spaceChanged(space.id);
 	}
 };

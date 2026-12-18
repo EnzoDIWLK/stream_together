@@ -197,7 +197,7 @@ export function acceptInvite(
 	userId: string,
 	code: string,
 	now = Date.now()
-): { ok: true } | { ok: false; problem: InviteProblem } {
+): { ok: true; spaceId: string } | { ok: false; problem: InviteProblem } {
 	return transaction(db, () => {
 		const invite = readInvite(db, code, now);
 		if (!invite.ok) return invite;
@@ -211,6 +211,6 @@ export function acceptInvite(
 			now
 		);
 		db.prepare('UPDATE invites SET used_at = ? WHERE code_hash = ?').run(now, hashToken(code));
-		return { ok: true };
+		return { ok: true, spaceId: invite.coupleId };
 	});
 }

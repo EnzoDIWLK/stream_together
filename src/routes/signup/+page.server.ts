@@ -4,6 +4,7 @@ import { acceptInvite, readInvite, signUp } from '#lib/server/accounts.js';
 import { startSession } from '#lib/server/auth.js';
 import { db } from '#lib/server/db.js';
 import { field } from '#lib/server/form.js';
+import { spaceChanged } from '#lib/server/space-events.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -40,6 +41,7 @@ export const actions: Actions = {
 		if (invite) {
 			const joined = acceptInvite(db(), result.userId, invite);
 			if (!joined.ok) redirect(303, localizeHref(`/join/${invite}`));
+			spaceChanged(joined.spaceId);
 		}
 		redirect(303, localizeHref('/space'));
 	}
