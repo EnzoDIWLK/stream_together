@@ -7,6 +7,12 @@ A private space for long-distance couples: watch a film in sync while you see ea
 - **Design:** [Claude Design mockups](https://claude.ai/artifact/Bm7wnN6m9j1jYeeoBQ6ZBV) and the [Figma design system](https://www.figma.com/design/aSCx4TJnZfZRiqzwuq4pvy)
 - **Languages:** English and Simplified Chinese
 
+## Documentation
+
+- [User guide](docs/user-guide.md): how to use Lamplight, for couples and guests
+- [Developer guide](docs/developer-guide.md): architecture, setup, configuration and how to change things
+- [Deploying](deploy/README.md) and the [launch checklist](docs/launch-checklist.md)
+
 ## Stack
 
 - [SvelteKit](https://svelte.dev/docs/kit) with Svelte 5, TypeScript (strict) and the Node adapter
