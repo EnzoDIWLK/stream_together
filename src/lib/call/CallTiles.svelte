@@ -4,13 +4,20 @@
 	interface Props {
 		call: CallSession;
 		youLabel: string;
-		partnerLabel: string;
+		/** Names of the other people, by id, for the captions. */
+		names: Record<string, string>;
 		moveLabel: string;
 		/** Floating over the film (draggable to a corner) or laid out in the page. */
 		floating?: boolean;
 	}
 
-	let { call, youLabel, partnerLabel, moveLabel, floating = true }: Props = $props();
+	let { call, youLabel, names, moveLabel, floating = true }: Props = $props();
+
+	/** Plays a camera stream in a <video> as soon as it is on the page. */
+	const playStream = (stream: MediaStream) => (el: HTMLVideoElement) => {
+		el.srcObject = stream;
+	};
+	const remotes = $derived(Object.entries(call.remoteStreams));
 
 	type Corner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 	const MARGIN = 12;
@@ -18,7 +25,6 @@
 	let corner = $state<Corner>('top-right');
 	let box = $state<HTMLDivElement | null>(null);
 	let localVideo = $state<HTMLVideoElement | null>(null);
-	let remoteVideo = $state<HTMLVideoElement | null>(null);
 	/** Size of the area the tiles move in, and of the tiles themselves. */
 	let area = $state({ w: 0, h: 0 });
 	let size = $state({ w: 0, h: 0 });
@@ -28,9 +34,6 @@
 
 	$effect(() => {
 		if (localVideo) localVideo.srcObject = call.localStream;
-	});
-	$effect(() => {
-		if (remoteVideo) remoteVideo.srcObject = call.remoteStream;
 	});
 
 	// Track the film area and the tile sizes, so corners stay right when the window or
@@ -106,7 +109,7 @@
 	}
 </script>
 
-{#if call.localStream || call.remoteStream}
+{#if call.localStream || remotes.length}
 	<div
 		bind:this={box}
 		role="presentation"
@@ -148,23 +151,23 @@
 				</svg>
 			</button>
 		{/if}
-		{#if call.remoteStream}
+		{#each remotes as [id, stream] (id)}
 			<figure
 				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--blush-300)] shadow-lg {floating
 					? ''
 					: 'w-48'}"
 			>
 				<video
-					bind:this={remoteVideo}
+					{@attach playStream(stream)}
 					class="pointer-events-none aspect-[4/3] w-full object-cover"
 					autoplay
 					playsinline
 				></video>
 				<figcaption class="absolute bottom-1 left-2 text-xs font-semibold text-white drop-shadow">
-					{partnerLabel}
+					{names[id] ?? ''}
 				</figcaption>
 			</figure>
-		{/if}
+		{/each}
 		{#if call.localStream}
 			<figure
 				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--sage-400)] shadow-lg {floating

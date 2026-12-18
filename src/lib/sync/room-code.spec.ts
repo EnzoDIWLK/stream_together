@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newRoomCode } from './room-code';
+import { newRoomCode, parseRoomCode } from './room-code';
 
 describe('newRoomCode', () => {
 	it('builds two words and eight random characters', () => {
@@ -10,5 +10,18 @@ describe('newRoomCode', () => {
 		const a = newRoomCode();
 		expect(a).toMatch(/^[a-z]+-[a-z]+-[a-z2-9]{8}$/);
 		expect(newRoomCode()).not.toBe(a);
+	});
+});
+
+describe('parseRoomCode', () => {
+	it('accepts a code or a pasted link', () => {
+		expect(parseRoomCode(' G-Amber-Window-k7m2qx9p ')).toBe('g-amber-window-k7m2qx9p');
+		expect(parseRoomCode('https://lamplight.example/zh/room/g-amber-window-k7m2qx9p/')).toBe(
+			'g-amber-window-k7m2qx9p'
+		);
+	});
+	it('rejects anything else', () => {
+		expect(parseRoomCode('')).toBeNull();
+		expect(parseRoomCode('hello world')).toBeNull();
 	});
 });

@@ -38,3 +38,9 @@ export function newRoomCode(
 	for (let i = 2; i < 10; i++) tail += ALPHABET[b(i) % ALPHABET.length];
 	return `${a}-${n}-${tail}`;
 }
+
+/** The room code from what someone pasted: a full room link or the code alone. */
+export function parseRoomCode(input: string): string | null {
+	const code = input.trim().toLowerCase().split('/').filter(Boolean).at(-1) ?? '';
+	return /^[a-z0-9-]{4,40}$/.test(code) ? code : null;
+}

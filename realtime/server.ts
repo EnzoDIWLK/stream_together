@@ -10,15 +10,14 @@
  * It never sees the film itself. Run with: node --experimental-strip-types realtime/server.ts
  */
 import { createServer, type Server } from 'node:http';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ticketSecret, verifyTicket } from './ticket.ts';
+import { isGuestRoom, MAX_GUEST_PEERS, MAX_PRIVATE_PEERS } from './rooms.ts';
 
 /** Close code sent to a connection replaced by the same person in another tab. */
 export const REPLACED = 4000;
-
-export const MAX_PEERS = 2;
 
 /** Where the film is at a given shared-clock time. Both sides derive their position from it. */
 export interface Anchor {
@@ -99,7 +98,7 @@ export interface Peer {
 }
 
 export type ClientMessage =
-	| { t: 'join'; room: string; ticket: string }
+	| { t: 'join'; room: string; ticket: string | null; name: string | null }
 	| { t: 'ping'; id: number; c: number }
 	| {
 			t: 'control';
@@ -109,7 +108,7 @@ export type ClientMessage =
 			reason: 'user' | 'buffering';
 	  }
 	| ({ t: 'media' } & MediaInfo)
-	| { t: 'signal'; data: unknown };
+	| { t: 'signal'; to: string | null; data: unknown };
 
 export type ServerMessage =
 	| {
@@ -160,12 +159,19 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 	const o = m as Record<string, unknown>;
 	switch (o.t) {
 		case 'join':
-			return typeof o.room === 'string' &&
-				ROOM_CODE.test(o.room) &&
-				typeof o.ticket === 'string' &&
-				o.ticket.length < 2_000
-				? { t: 'join', room: o.room, ticket: o.ticket }
-				: null;
+			if (typeof o.room !== 'string' || !ROOM_CODE.test(o.room)) return null;
+			if (typeof o.ticket === 'string' && o.ticket.length < 2_000) {
+				return { t: 'join', room: o.room, ticket: o.ticket, name: null };
+			}
+			if (typeof o.name === 'string') {
+				return {
+					t: 'join',
+					room: o.room,
+					ticket: null,
+					name: o.name.trim().slice(0, 32) || 'Guest'
+				};
+			}
+			return null;
 		case 'ping':
 			return isFiniteNumber(o.id) && isFiniteNumber(o.c) ? { t: 'ping', id: o.id, c: o.c } : null;
 		case 'control':
@@ -204,7 +210,9 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 			};
 		}
 		case 'signal':
-			return 'data' in o ? { t: 'signal', data: o.data } : null;
+			return 'data' in o
+				? { t: 'signal', to: typeof o.to === 'string' ? o.to : null, data: o.data }
+				: null;
 		default:
 			return null;
 	}
@@ -255,8 +263,16 @@ export function startRealtimeServer(
 
 			if (msg.t === 'join') {
 				if (roomOf.has(ws)) return;
-				// Only the two people of the space that owns this room hold tickets for it.
-				const claims = verifyTicket(msg.ticket, msg.room, secret, now());
+				// Guest rooms: anyone with the link and a name. Private rooms: only the two people
+				// of the space that owns the room hold tickets for it.
+				const guest = isGuestRoom(msg.room);
+				const claims = guest
+					? msg.name
+						? { user: randomUUID(), name: msg.name }
+						: null
+					: msg.ticket
+						? verifyTicket(msg.ticket, msg.room, secret, now())
+						: null;
 				if (!claims) return send(ws, { t: 'error', code: 'not-allowed' });
 				const room: Room = rooms.get(msg.room) ?? {
 					peers: new Map<WebSocket, Peer>(),
@@ -273,7 +289,8 @@ export function startRealtimeServer(
 					broadcast(room, { t: 'peer-left', id: p.id });
 					other.close(REPLACED, 'replaced');
 				}
-				if (room.peers.size >= MAX_PEERS) return send(ws, { t: 'error', code: 'room-full' });
+				const capacity = guest ? MAX_GUEST_PEERS : MAX_PRIVATE_PEERS;
+				if (room.peers.size >= capacity) return send(ws, { t: 'error', code: 'room-full' });
 				const peer: Peer = { id: claims.user, name: claims.name };
 				const others = [...room.peers.values()];
 				room.peers.set(ws, peer);
@@ -323,7 +340,12 @@ export function startRealtimeServer(
 				return;
 			}
 			if (msg.t === 'signal') {
-				broadcast(room, { t: 'signal', from: peer.id, data: msg.data }, ws);
+				// Video-call messages go to one person (each pair has its own connection).
+				for (const [other, p] of room.peers) {
+					if (other !== ws && (msg.to === null || p.id === msg.to)) {
+						send(other, { t: 'signal', from: peer.id, data: msg.data });
+					}
+				}
 			}
 		});
 

@@ -120,5 +120,22 @@
 	"status_denied": "你无法进入这个房间。请从“我们的空间”打开你们的电影房间。",
 	"status_replaced": "这个房间已在另一个标签页或窗口中打开。",
 	"room_use_here": "改为在这里使用",
-	"room_partner_not_joined": "对方还没有加入你们的空间。请在“我们的空间”中邀请对方，一起看电影。"
+	"room_partner_not_joined": "对方还没有加入你们的空间。请在“我们的空间”中邀请对方，一起看电影。",
+	"room_private_title": "你们的私密房间",
+	"room_private_hint": "只有你和对方可以进入。",
+	"room_guest_title": "访客房间",
+	"room_guest_hint": "最多 4 人一起看。任何拿到链接的人只需输入名字即可加入，无需账号。",
+	"room_guest_create": "创建访客房间",
+	"room_join_label": "有房间链接？粘贴到这里",
+	"room_join": "加入房间",
+	"room_join_error": "这看起来不像房间链接。请粘贴收到的完整链接。",
+	"room_name_label": "你的名字",
+	"room_enter": "进入房间",
+	"room_guest_badge": "访客房间：最多 4 人，任何拿到链接的人都可以加入。",
+	"status_full_guest": "这个访客房间已经有 4 个人了。",
+	"people_here": "房间里：{names}",
+	"film_partner_missing_names": "还没有打开电影：{names}",
+	"film_different_named": "{name} 的电影不一样：同一时间点的画面不一致。",
+	"film_mismatch_named": "{name} 的电影长度不同，请确认大家打开的是同一版本。",
+	"guest_waiting": "等待其他人加入。把这个页面的链接发给他们。"
 }

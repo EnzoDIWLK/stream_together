@@ -56,9 +56,9 @@ async function join(room: string, name: string) {
 	const session = new RoomSession();
 	const video = new FakeVideo();
 	sessions.push(session);
-	session.connect(`ws://127.0.0.1:${server.port}`, room, () =>
-		Promise.resolve(createTicket({ room, user: name, name }, SECRET))
-	);
+	session.connect(`ws://127.0.0.1:${server.port}`, room, {
+		ticket: () => Promise.resolve(createTicket({ room, user: name, name }, SECRET))
+	});
 	session.attach(video as unknown as HTMLVideoElement);
 	await until(() => session.status === 'connected' && session.clock !== null);
 	return { session, video };
@@ -69,7 +69,9 @@ describe('RoomSession with a real realtime server', () => {
 		server = await start();
 		const session = new RoomSession();
 		sessions.push(session);
-		session.connect(`ws://127.0.0.1:${server.port}`, 'locked-room', () => Promise.resolve(null));
+		session.connect(`ws://127.0.0.1:${server.port}`, 'locked-room', {
+			ticket: () => Promise.resolve(null)
+		});
 		await until(() => session.status === 'denied');
 		await wait(1_500);
 		expect(session.status).toBe('denied');
@@ -79,7 +81,7 @@ describe('RoomSession with a real realtime server', () => {
 		server = await start();
 		const enzo = await join('sync-test', 'Enzo');
 		const lin = await join('sync-test', 'Lin');
-		await until(() => enzo.session.partner?.name === 'Lin');
+		await until(() => enzo.session.peers[0]?.name === 'Lin');
 
 		// Lin is 10 s further into the film; Enzo presses play at 42:10.
 		enzo.video.currentTime = 2530;
@@ -102,7 +104,7 @@ describe('RoomSession with a real realtime server', () => {
 		server = await start();
 		const enzo = await join('stall-test', 'Enzo');
 		const lin = await join('stall-test', 'Lin');
-		await until(() => enzo.session.partner !== null);
+		await until(() => enzo.session.peers.length > 0);
 		enzo.session.play();
 		await until(() => !enzo.video.paused && !lin.video.paused);
 
@@ -142,7 +144,7 @@ describe('RoomSession with a real realtime server', () => {
 		server = await start();
 		const enzo = await join('media-test', 'Enzo');
 		const lin = await join('media-test', 'Lin');
-		await until(() => lin.session.partner !== null);
+		await until(() => lin.session.peers.length > 0);
 		const media = {
 			duration: 7_084,
 			ready: true,
@@ -151,7 +153,7 @@ describe('RoomSession with a real realtime server', () => {
 			frames: null
 		};
 		enzo.session.setMedia(media);
-		await until(() => lin.session.partnerMedia !== null);
-		expect(lin.session.partnerMedia).toEqual(media);
+		await until(() => lin.session.peerMedia[enzo.session.me?.id ?? ''] !== undefined);
+		expect(lin.session.peerMedia[enzo.session.me?.id ?? '']).toEqual(media);
 	});
 });
