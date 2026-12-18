@@ -2,6 +2,7 @@
 	import type { Path } from '$app/types';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { differenceLabel } from '#lib/time/difference.js';
@@ -17,6 +18,11 @@
 	});
 </script>
 
+{#if page.url.searchParams.has('deleted')}
+	<p class="mx-auto max-w-6xl px-5 sm:px-10" role="status">
+		<span class="inline-block rounded-2xl bg-tint px-5 py-3">{m.home_deleted()}</span>
+	</p>
+{/if}
 <main class="mx-auto flex max-w-6xl flex-wrap items-center gap-14 px-5 pt-10 pb-24 sm:px-10">
 	<div class="flex min-w-0 flex-[1_1_400px] flex-col gap-6">
 		<h1 class="font-display text-[clamp(44px,6vw,80px)] leading-[1.02] font-normal tracking-tight">

@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { acceptInvite, createInvite, getSpace, signIn, signUp } from './accounts';
+import { openDb, type Db } from './db';
+import { createSession, validateSession } from './sessions';
+import { changePassword, deleteAccount, exportData, updateProfile } from './settings';
+import { addFilm, addPlan, watchlist } from './together';
+
+let db: Db;
+const PASSWORD = 'a long enough password';
+
+async function account(name: string, timeZone = 'Europe/Paris') {
+	const result = await signUp(db, {
+		email: `${name}@example.com`,
+		password: PASSWORD,
+		name,
+		timeZone
+	});
+	if (!result.ok) throw new Error(result.errors.join());
+	return result.userId;
+}
+
+async function pair() {
+	const enzo = await account('enzo');
+	const lin = await account('lin', 'Asia/Shanghai');
+	const invite = createInvite(db, enzo);
+	if (!invite || !acceptInvite(db, lin, invite.code).ok) throw new Error('join failed');
+	return { enzo, lin, space: getSpace(db, enzo)?.id ?? '' };
+}
+
+beforeEach(() => {
+	db = openDb(':memory:');
+});
+
+describe('profile', () => {
+	it('changes name and time zone, refusing bad values', async () => {
+		const enzo = await account('enzo');
+		expect(updateProfile(db, enzo, { name: '  Enzo  D ', timeZone: 'Asia/Shanghai' })).toEqual([]);
+		expect(getSpace(db, enzo)?.me).toMatchObject({ name: 'Enzo D', timeZone: 'Asia/Shanghai' });
+		expect(updateProfile(db, enzo, { name: ' ', timeZone: 'Mars/Base' })).toEqual([
+			'name-missing',
+			'time-zone-invalid'
+		]);
+		expect(getSpace(db, enzo)?.me.name).toBe('Enzo D');
+	});
+});
+
+describe('password', () => {
+	it('needs the current password and signs out the other sessions only', async () => {
+		const enzo = await account('enzo');
+		const here = createSession(db, enzo).token;
+		const phone = createSession(db, enzo).token;
+		expect(await changePassword(db, enzo, 'wrong password', 'brand new secret', here)).toBe(
+			'current-wrong'
+		);
+		expect(await changePassword(db, enzo, PASSWORD, 'short', here)).toBe('password-short');
+		expect(await changePassword(db, enzo, PASSWORD, 'brand new secret', here)).toBeNull();
+		expect(validateSession(db, here)).not.toBeNull();
+		expect(validateSession(db, phone)).toBeNull();
+		expect(await signIn(db, 'enzo@example.com', 'brand new secret')).toBe(enzo);
+		expect(await signIn(db, 'enzo@example.com', PASSWORD)).toBeNull();
+	});
+});
+
+describe('export', () => {
+	it('contains the account and the shared space, without secrets', async () => {
+		const { enzo, lin, space } = await pair();
+		addPlan(db, space, lin, { kind: 'visit', title: 'Lin lands', startsAt: Date.UTC(2027, 0, 24) });
+		addFilm(db, space, enzo, 'Amélie');
+		const data = exportData(db, enzo, Date.UTC(2026, 11, 19));
+		expect(data?.account).toMatchObject({ name: 'enzo', email: 'enzo@example.com' });
+		expect(data?.space?.partner?.name).toBe('lin');
+		expect(data?.plans).toEqual([
+			expect.objectContaining({
+				title: 'Lin lands',
+				addedBy: 'lin',
+				startsAt: '2027-01-24T00:00:00.000Z'
+			})
+		]);
+		expect(data?.watchList[0]).toMatchObject({ title: 'Amélie', addedBy: 'enzo', watchedAt: null });
+		const text = JSON.stringify(data);
+		expect(text).not.toContain('scrypt');
+		expect(text).not.toContain(enzo);
+	});
+});
+
+describe('deleting the account', () => {
+	it('needs the password', async () => {
+		const enzo = await account('enzo');
+		expect(await deleteAccount(db, enzo, 'wrong password')).toBe(false);
+		expect(getSpace(db, enzo)).not.toBeNull();
+	});
+
+	it('leaves the partner their space and what you shared', async () => {
+		const { enzo, lin, space } = await pair();
+		addFilm(db, space, enzo, 'Amélie');
+		createSession(db, enzo);
+		expect(await deleteAccount(db, enzo, PASSWORD)).toEqual({ partnerSpace: space });
+		expect(await signIn(db, 'enzo@example.com', PASSWORD)).toBeNull();
+		const left = getSpace(db, lin);
+		expect(left?.id).toBe(space);
+		expect(left?.partner).toBeNull();
+		expect(watchlist(db, space)).toEqual([
+			expect.objectContaining({ title: 'Amélie', addedBy: null })
+		]);
+	});
+
+	it('deletes the space when nobody is left in it', async () => {
+		const enzo = await account('enzo');
+		const space = getSpace(db, enzo)?.id ?? '';
+		addFilm(db, space, enzo, 'Amélie');
+		expect(await deleteAccount(db, enzo, PASSWORD)).toEqual({ partnerSpace: null });
+		expect(db.prepare('SELECT COUNT(*) AS n FROM couples').get()).toEqual({ n: 0 });
+		expect(db.prepare('SELECT COUNT(*) AS n FROM watchlist').get()).toEqual({ n: 0 });
+	});
+});

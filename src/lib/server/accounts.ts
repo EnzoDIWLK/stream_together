@@ -17,9 +17,9 @@ export interface SignUpInput {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD = 10;
+export const MIN_PASSWORD = 10;
 
-function isTimeZone(tz: string): boolean {
+export function isTimeZone(tz: string): boolean {
 	try {
 		new Intl.DateTimeFormat('en', { timeZone: tz });
 		return tz.includes('/') || tz === 'UTC';

@@ -26,6 +26,7 @@
 		<a href={href('/room')} class="py-2 text-ink">{m.nav_room()}</a>
 		{#if data.user}
 			<a href={href('/space')} class="py-2 text-ink">{m.nav_space()}</a>
+			<a href={href('/settings')} class="py-2 text-ink">{m.nav_settings()}</a>
 			<form method="POST" action={href('/signout')}>
 				<button type="submit" class="py-2 text-ink underline">{m.nav_signout()}</button>
 			</form>
