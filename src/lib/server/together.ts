@@ -160,3 +160,76 @@ export function setFreeHours(db: Db, userId: string, hours: FreeHours) {
 		userId
 	);
 }
+
+/** Changes one of the couple's plans; false when it isn't theirs. */
+export function updatePlan(
+	db: Db,
+	coupleId: string,
+	planId: string,
+	plan: { kind: PlanKind; title: string; startsAt: number }
+): boolean {
+	return (
+		db
+			.prepare('UPDATE plans SET kind = ?, title = ?, starts_at = ? WHERE id = ? AND couple_id = ?')
+			.run(plan.kind, plan.title, plan.startsAt, planId, coupleId).changes > 0
+	);
+}
+
+/** Plans that already happened, newest first (for the Plans page). */
+export function pastPlans(db: Db, coupleId: string, before: number, limit = 30): Plan[] {
+	return db
+		.prepare(
+			`SELECT id, kind, title, starts_at AS startsAt, created_by AS createdBy
+			 FROM plans WHERE couple_id = ? AND starts_at < ? ORDER BY starts_at DESC LIMIT ?`
+		)
+		.all(coupleId, before, limit) as unknown as Plan[];
+}
+
+export interface Review {
+	filmId: string;
+	userId: string;
+	rating: number | null;
+	note: string;
+	updatedAt: number;
+}
+
+const NOTE_MAX = 1000;
+
+/** Saves this person's rating (1–5, or none) and note for a film of their watch list. */
+export function setReview(
+	db: Db,
+	coupleId: string,
+	filmId: string,
+	userId: string,
+	review: { rating: number | null; note: string },
+	now = Date.now()
+): boolean {
+	const owned = db
+		.prepare('SELECT 1 FROM watchlist WHERE id = ? AND couple_id = ?')
+		.get(filmId, coupleId);
+	if (!owned) return false;
+	const rating =
+		review.rating !== null &&
+		Number.isInteger(review.rating) &&
+		review.rating >= 1 &&
+		review.rating <= 5
+			? review.rating
+			: null;
+	const note = review.note.trim().slice(0, NOTE_MAX);
+	db.prepare(
+		`INSERT INTO film_reviews (film_id, user_id, rating, note, updated_at) VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT (film_id, user_id) DO UPDATE SET rating = excluded.rating, note = excluded.note,
+		 updated_at = excluded.updated_at`
+	).run(filmId, userId, rating, note, now);
+	return true;
+}
+
+/** Every rating and note in the couple's watch list. */
+export function reviews(db: Db, coupleId: string): Review[] {
+	return db
+		.prepare(
+			`SELECT r.film_id AS filmId, r.user_id AS userId, r.rating, r.note, r.updated_at AS updatedAt
+			 FROM film_reviews r JOIN watchlist w ON w.id = r.film_id WHERE w.couple_id = ?`
+		)
+		.all(coupleId) as unknown as Review[];
+}

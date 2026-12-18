@@ -13,6 +13,8 @@
 			items: [
 				m.privacy_keep_account,
 				m.privacy_keep_space,
+				m.privacy_keep_films,
+				m.privacy_keep_reviews,
 				m.privacy_keep_sessions,
 				m.privacy_keep_cookies
 			]
@@ -22,6 +24,7 @@
 			items: [
 				m.privacy_not_films,
 				m.privacy_not_calls,
+				m.privacy_not_chat,
 				m.privacy_not_tracking,
 				m.privacy_not_guests
 			]

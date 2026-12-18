@@ -2,17 +2,23 @@
 	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Film } from '#lib/server/together.js';
-	import { input, secondaryButton } from '#lib/ui/styles.js';
+	import { cardLink, input, secondaryButton } from '#lib/ui/styles.js';
+	import { resolve } from '$app/paths';
+	import type { Path } from '$app/types';
+	import { localizeHref } from '#lib/paraglide/runtime.js';
 
 	/** Figma "Watch list" card. */
 	interface Props {
 		films: Film[];
+		/** Films in the whole list (to watch and watched), for the "See all" link. */
+		total?: number;
+		title?: string;
 		meId: string;
 		names: Record<string, string>;
 		values: { title: string } | null;
 		problem: boolean;
 	}
-	let { films, meId, names, values, problem }: Props = $props();
+	let { films, total = 0, title, meId, names, values, problem }: Props = $props();
 
 	const status = (film: Film) =>
 		film.watchedAt
@@ -28,7 +34,14 @@
 	class="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-7"
 	aria-labelledby="films-title"
 >
-	<h2 id="films-title" class="m-0 text-heading-m text-ink">{m.films_title()}</h2>
+	<div class="flex items-center justify-between gap-3">
+		<h2 id="films-title" class="m-0 text-heading-m text-ink">{title ?? m.films_title()}</h2>
+		{#if total}
+			<a href={resolve(localizeHref('/space/watchlist') as Path)} class={cardLink}>
+				{m.films_see_all({ count: total })}
+			</a>
+		{/if}
+	</div>
 
 	{#if films.length}
 		<ul class="m-0 flex list-none flex-col gap-3.5 p-0">

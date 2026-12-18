@@ -16,3 +16,7 @@ export function isGuestRoom(code: string): boolean {
 export function guestRoomCode(code: string): string {
 	return `${GUEST_PREFIX}${code}`;
 }
+
+/** The reactions people can send over the film. */
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '👏', '🔥', '🍿', '😘'] as const;
+export type Reaction = (typeof REACTIONS)[number];

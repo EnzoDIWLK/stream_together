@@ -19,6 +19,13 @@ Last review: 19 December 2026, on `feature/figma-ui`.
       to call (also across midnight), shared watch list, updates live without reloading.
 - [x] Settings: name and time zone, password change (signs out other devices), download and
       upload of your data, account deletion (partner keeps the shared space).
+- [x] Film library (`/admin`, for `ADMIN_EMAILS`) and films partners send each other (14 days,
+      quota per couple), streamed with byte ranges; same-film check works for them.
+- [x] Room: text chat and reactions floating over the film, "Ready?" 3-2-1 countdown, own
+      subtitles per person (.srt/.vtt), picture-in-picture for the call, and picking up at the
+      same moment after a dropped network or a realtime restart.
+- [x] Plans page with a time-zone helper; plans can be edited; watch list page with a history,
+      ratings and notes; Terms page.
 - [x] English and Simplified Chinese everywhere, switched from the header.
 
 ### Quality
@@ -68,7 +75,8 @@ Last review: 19 December 2026, on `feature/figma-ui`.
 1. Merge the feature branches into `main` once CI is green on each.
 2. Rent the server (Hong Kong, Tokyo or Singapore, CN2 GIA if possible) and point the domain at it.
 3. Follow `deploy/README.md`: open the firewall, fill `deploy/.env` with two new secrets
-   (`openssl rand -hex 32`) and your `CONTACT_EMAIL`, start Docker Compose.
+   (`openssl rand -hex 32`), your `CONTACT_EMAIL` and `ADMIN_EMAILS`, start Docker Compose.
+   Leave room on the disk for films (MAX_FILM_GB, COUPLE_QUOTA_GB).
 4. Check `https://DOMAIN/rt/health` answers `ok` and the Trickle ICE page shows `relay` candidates.
 5. Create both accounts, link them with the invite, and watch a short film together from both
    countries: start, pause, seek, and a video call over mobile data.

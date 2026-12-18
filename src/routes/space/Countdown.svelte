@@ -11,8 +11,9 @@
 		me: Member;
 		now: Date;
 		onPlan: () => void;
+		onEdit: (plan: Plan) => void;
 	}
-	let { visit, me, now, onPlan }: Props = $props();
+	let { visit, me, now, onPlan, onEdit }: Props = $props();
 
 	const value = $derived.by(() => {
 		if (!visit) return null;
@@ -40,7 +41,11 @@
 			<p class="m-0 max-w-[28em] text-body-m text-ink-2">{m.countdown_empty()}</p>
 		{/if}
 	</div>
-	{#if !visit}
+	{#if visit}
+		<button type="button" class={secondaryButton} onclick={() => onEdit(visit)}>
+			{m.countdown_edit_visit()}
+		</button>
+	{:else}
 		<button type="button" class={secondaryButton} onclick={onPlan}>
 			{m.countdown_plan_visit()}
 		</button>

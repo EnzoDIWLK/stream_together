@@ -14,7 +14,15 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ticketSecret, verifyTicket } from './ticket.ts';
-import { isGuestRoom, MAX_GUEST_PEERS, MAX_PRIVATE_PEERS } from './rooms.ts';
+import {
+	isGuestRoom,
+	MAX_GUEST_PEERS,
+	MAX_PRIVATE_PEERS,
+	REACTIONS,
+	type Reaction
+} from './rooms.ts';
+
+export type { Reaction };
 
 /** Close code sent to a connection replaced by the same person in another tab. */
 export const REPLACED = 4000;
@@ -28,9 +36,32 @@ export interface Anchor {
 	at: number;
 	/** Peer id of whoever pressed the button (or whose video was buffering). */
 	by: string;
-	/** Why playback changed: someone pressed a button, or a video stalled. */
-	reason: 'user' | 'buffering';
+	/**
+	 * Why playback changed: someone pressed a button, a video stalled, or someone pressed play
+	 * and everyone gets a short "Ready?" countdown before the film starts at `at`.
+	 */
+	reason: AnchorReason;
 }
+
+export type AnchorReason = 'user' | 'buffering' | 'countdown';
+
+/** A chat line in the room. */
+export interface ChatLine {
+	id: number;
+	from: string;
+	name: string;
+	text: string;
+	/** Server time in ms. */
+	at: number;
+}
+
+/** Longest chat line, and how many lines a room remembers for people who join later. */
+export const CHAT_MAX_LENGTH = 500;
+const CHAT_HISTORY = 50;
+/** Chat and reactions per person: at most this many in any 10 seconds. */
+const CHAT_BURST = 12;
+/** An empty room is kept this long, so whoever comes back finds the film where it was. */
+export const EMPTY_ROOM_TTL_MS = 12 * 3600 * 1000;
 
 /** One entry of RTCConfiguration.iceServers. */
 export interface IceServer {
@@ -105,8 +136,10 @@ export type ClientMessage =
 			action: 'play' | 'pause' | 'seek';
 			pos: number;
 			at: number;
-			reason: 'user' | 'buffering';
+			reason: AnchorReason;
 	  }
+	| { t: 'chat'; text: string }
+	| { t: 'react'; emoji: Reaction }
 	| ({ t: 'media' } & MediaInfo)
 	| { t: 'signal'; to: string | null; data: unknown };
 
@@ -118,6 +151,7 @@ export type ServerMessage =
 			anchor: Anchor | null;
 			media: Record<string, MediaInfo>;
 			iceServers: IceServer[];
+			chat: ChatLine[];
 	  }
 	| { t: 'pong'; id: number; c: number; s: number }
 	| { t: 'peer-joined'; peer: Peer }
@@ -125,12 +159,23 @@ export type ServerMessage =
 	| { t: 'control'; anchor: Anchor }
 	| { t: 'media'; id: string; media: MediaInfo }
 	| { t: 'signal'; from: string; data: unknown }
+	| { t: 'chat'; line: ChatLine }
+	| { t: 'react'; from: string; emoji: Reaction }
 	| { t: 'error'; code: 'room-full' | 'bad-message' | 'not-joined' | 'not-allowed' };
 
 interface Room {
 	peers: Map<WebSocket, Peer>;
 	anchor: Anchor | null;
 	media: Map<string, MediaInfo>;
+	chat: ChatLine[];
+	nextChatId: number;
+	/** Server time when the last person left, or null while someone is in the room. */
+	emptySince: number | null;
+}
+
+/** Where the film is at `now` for an anchor (no film length here, so no clamping). */
+function positionAt(anchor: Anchor, now: number): number {
+	return anchor.playing && now > anchor.at ? anchor.pos + (now - anchor.at) / 1000 : anchor.pos;
 }
 
 const ROOM_CODE = /^[a-z0-9-]{4,40}$/;
@@ -184,8 +229,17 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 						action: o.action,
 						pos: o.pos,
 						at: o.at,
-						reason: o.reason === 'buffering' ? 'buffering' : 'user'
+						reason: o.reason === 'buffering' || o.reason === 'countdown' ? o.reason : 'user'
 					}
+				: null;
+		case 'chat': {
+			if (typeof o.text !== 'string') return null;
+			const text = o.text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LENGTH);
+			return text ? { t: 'chat', text } : null;
+		}
+		case 'react':
+			return typeof o.emoji === 'string' && (REACTIONS as readonly string[]).includes(o.emoji)
+				? { t: 'react', emoji: o.emoji as Reaction }
 				: null;
 		case 'media': {
 			const durationOk = o.duration === null || (isFiniteNumber(o.duration) && o.duration >= 0);
@@ -240,6 +294,16 @@ export function startRealtimeServer(
 	const wss = new WebSocketServer({ server: http, maxPayload: 16 * 1024 });
 	const roomOf = new Map<WebSocket, string>();
 	const alive = new WeakMap<WebSocket, boolean>();
+	/** Recent chat and reaction times per connection, for the burst limit. */
+	const recent = new WeakMap<WebSocket, number[]>();
+	const withinBurst = (ws: WebSocket) => {
+		const t = now();
+		const times = (recent.get(ws) ?? []).filter((x) => t - x < 10_000);
+		if (times.length >= CHAT_BURST) return false;
+		times.push(t);
+		recent.set(ws, times);
+		return true;
+	};
 
 	const broadcast = (room: Room, msg: ServerMessage, except?: WebSocket) => {
 		for (const ws of room.peers.keys()) if (ws !== except) send(ws, msg);
@@ -277,8 +341,12 @@ export function startRealtimeServer(
 				const room: Room = rooms.get(msg.room) ?? {
 					peers: new Map<WebSocket, Peer>(),
 					anchor: null,
-					media: new Map<string, MediaInfo>()
+					media: new Map<string, MediaInfo>(),
+					chat: [],
+					nextChatId: 1,
+					emptySince: null
 				};
+				room.emptySince = null;
 				// The same person opening the room again (another tab, a reload): the new
 				// connection takes over and the old one is told why it closed.
 				for (const [other, p] of room.peers) {
@@ -302,7 +370,8 @@ export function startRealtimeServer(
 					peers: others,
 					anchor: room.anchor,
 					media: Object.fromEntries(room.media),
-					iceServers: iceServersFor(ice, now())
+					iceServers: iceServersFor(ice, now()),
+					chat: room.chat
 				});
 				broadcast(room, { t: 'peer-joined', peer }, ws);
 				return;
@@ -339,6 +408,24 @@ export function startRealtimeServer(
 				broadcast(room, { t: 'media', id: peer.id, media }, ws);
 				return;
 			}
+			if (msg.t === 'chat') {
+				if (!withinBurst(ws)) return;
+				const line: ChatLine = {
+					id: room.nextChatId++,
+					from: peer.id,
+					name: peer.name,
+					text: msg.text,
+					at: now()
+				};
+				room.chat = [...room.chat, line].slice(-CHAT_HISTORY);
+				broadcast(room, { t: 'chat', line });
+				return;
+			}
+			if (msg.t === 'react') {
+				if (!withinBurst(ws)) return;
+				broadcast(room, { t: 'react', from: peer.id, emoji: msg.emoji });
+				return;
+			}
 			if (msg.t === 'signal') {
 				// Video-call messages go to one person (each pair has its own connection).
 				for (const [other, p] of room.peers) {
@@ -358,13 +445,30 @@ export function startRealtimeServer(
 			room.peers.delete(ws);
 			room.media.delete(peer.id);
 			broadcast(room, { t: 'peer-left', id: peer.id });
-			// Keep the anchor while one person is still there; forget the room when it empties.
-			if (room.peers.size === 0) rooms.delete(roomCode);
+			// The last person left (often a dropped network): keep the room for a while, paused
+			// where the film was, so coming back picks up at the same moment.
+			if (room.peers.size === 0) {
+				room.emptySince = now();
+				room.media.clear();
+				if (room.anchor) {
+					room.anchor = {
+						...room.anchor,
+						playing: false,
+						pos: positionAt(room.anchor, now()),
+						at: now(),
+						reason: 'user'
+					};
+				}
+			}
 		});
 	});
 
 	// Drop connections that stopped answering (a phone asleep, a network change).
 	const heartbeat = setInterval(() => {
+		for (const [code, room] of rooms) {
+			if (room.emptySince !== null && now() - room.emptySince > EMPTY_ROOM_TTL_MS)
+				rooms.delete(code);
+		}
 		for (const ws of wss.clients) {
 			if (!alive.get(ws)) {
 				ws.terminate();

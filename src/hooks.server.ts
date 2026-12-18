@@ -39,4 +39,18 @@ const handleSession: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle: Handle = sequence(handleSession, handleParaglide);
+/**
+ * The server accepts large bodies (BODY_SIZE_LIMIT=Infinity) only so films can be uploaded.
+ * Everything else keeps a small limit: 1 MB, enough for any form and a data file upload.
+ */
+const SMALL_BODY = 1024 * 1024;
+const handleBodyLimit: Handle = ({ event, resolve }) => {
+	const length = Number(event.request.headers.get('content-length') ?? 0);
+	const isFilmUpload = event.request.method === 'POST' && event.url.pathname === '/films';
+	if (!isFilmUpload && length > SMALL_BODY) {
+		return new Response('Request too large', { status: 413 });
+	}
+	return resolve(event);
+};
+
+export const handle: Handle = sequence(handleBodyLimit, handleSession, handleParaglide);

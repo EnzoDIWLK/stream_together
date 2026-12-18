@@ -16,8 +16,9 @@
 		now: Date;
 		roomCode: string;
 		onAdd: () => void;
+		onEdit: (plan: Plan) => void;
 	}
-	let { plan, me, partner, now, roomCode, onAdd }: Props = $props();
+	let { plan, me, partner, now, roomCode, onAdd, onEdit }: Props = $props();
 	const left = $derived(plan ? plan.startsAt - now.getTime() : 0);
 </script>
 
@@ -50,6 +51,12 @@
 		<a href={resolve(localizeHref(`/room/${roomCode}`) as Path)} class={accentButton}>
 			{m.space_room_cta()}
 		</a>
-		<button type="button" class={onBandButton} onclick={onAdd}>{m.plan_add_link()}</button>
+		{#if plan}
+			<button type="button" class={onBandButton} onclick={() => onEdit(plan)}>
+				{m.plan_change_time()}
+			</button>
+		{:else}
+			<button type="button" class={onBandButton} onclick={onAdd}>{m.plan_add_link()}</button>
+		{/if}
 	</div>
 </section>

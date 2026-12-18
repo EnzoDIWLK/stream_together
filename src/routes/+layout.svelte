@@ -23,7 +23,9 @@
 			? [
 					{ path: '/space', label: m.nav_home },
 					{ path: '/room', label: m.nav_room },
-					{ path: '/settings', label: m.nav_settings }
+					{ path: '/space/plans', label: m.nav_plans },
+					{ path: '/settings', label: m.nav_settings },
+					...(data.user.admin ? [{ path: '/admin', label: m.nav_admin }] : [])
 				]
 			: [
 					{ path: '/#how', label: m.nav_how },
@@ -32,8 +34,12 @@
 				]
 	);
 	const current = $derived(deLocalizeHref(page.url.pathname));
+	// Home (/space) is current only on itself; its sub-pages (Plans, watch list) have their own.
 	const isCurrent = (path: string) =>
-		!path.includes('#') && (current === path || current.startsWith(`${path}/`));
+		!path.includes('#') &&
+		(current === path ||
+			(current.startsWith(`${path}/`) &&
+				!(path === '/space' && current.startsWith('/space/plans'))));
 	const onLanding = $derived(page.route.id === '/');
 
 	// Phone menu: closed after every navigation and with Escape.
@@ -173,5 +179,6 @@
 {#if !onLanding}
 	<footer class="mx-auto flex max-w-[1440px] flex-wrap gap-6 px-5 pt-4 pb-10 md:px-10 xl:px-20">
 		<a href={href('/privacy')} class="text-body-s text-ink-3">{m.nav_privacy()}</a>
+		<a href={href('/terms')} class="text-body-s text-ink-3">{m.nav_terms()}</a>
 	</footer>
 {/if}

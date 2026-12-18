@@ -1,8 +1,22 @@
+<script lang="ts" module>
+	import type { Plan, PlanKind } from '#lib/server/together.js';
+
+	export interface OpenOptions {
+		kind?: PlanKind;
+		/** Edit this plan instead of adding one. */
+		plan?: Plan;
+		/** Start time as a datetime-local value, in my time. */
+		when?: string;
+		title?: string;
+	}
+</script>
+
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Member } from '#lib/server/accounts.js';
-	import type { PlanKind } from '#lib/server/together.js';
+	import type { PlanKind as Kind } from '#lib/server/together.js';
+	import { toLocalInput } from '#lib/time/dual-time.js';
 	import { input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
 
 	/** The "Add a plan" form, in a modal dialog opened from the cards. */
@@ -16,10 +30,16 @@
 
 	let dialog: HTMLDialogElement | undefined = $state();
 	let kind = $state<string>('visit');
+	let title = $state('');
+	let when = $state('');
+	let editing = $state<string | null>(null);
 
-	/** Opens the dialog, with a kind of plan already chosen. */
-	export function open(preset: PlanKind = 'visit') {
-		kind = preset;
+	/** Opens the dialog to add a plan (a kind, time or title can be filled in), or to edit one. */
+	export function open(options: OpenOptions = {}) {
+		editing = options.plan?.id ?? null;
+		kind = options.plan?.kind ?? options.kind ?? 'visit';
+		title = options.plan?.title ?? options.title ?? '';
+		when = options.plan ? toLocalInput(options.plan.startsAt, me.timeZone) : (options.when ?? '');
 		dialog?.showModal();
 	}
 
@@ -27,17 +47,19 @@
 	$effect(() => {
 		if (problem && values) {
 			kind = values.kind;
+			title = values.title;
+			when = values.when;
 			if (!dialog?.open) dialog?.showModal();
 		}
 	});
 
-	const kindLabel: Record<PlanKind, () => string> = {
+	const kindLabel: Record<Kind, () => string> = {
 		visit: m.plan_kind_visit,
 		call: m.plan_kind_call,
 		date: m.plan_kind_date,
 		other: m.plan_kind_other
 	};
-	const kinds = Object.keys(kindLabel) as PlanKind[];
+	const kinds = Object.keys(kindLabel) as Kind[];
 	const city = (tz: string) => tz.split('/').at(-1)?.replaceAll('_', ' ') ?? tz;
 	const error = $derived(
 		problem === 'title'
@@ -66,7 +88,10 @@
 		class="grid gap-4 p-7 sm:grid-cols-[auto_1fr] sm:p-8"
 		novalidate
 	>
-		<h2 id="plan-dialog-title" class="m-0 text-heading-m sm:col-span-2">{m.plan_dialog_title()}</h2>
+		<h2 id="plan-dialog-title" class="m-0 text-heading-m sm:col-span-2">
+			{editing ? m.plan_dialog_edit() : m.plan_dialog_title()}
+		</h2>
+		{#if editing}<input type="hidden" name="id" value={editing} />{/if}
 		<div class="flex flex-col gap-2">
 			<label for="plan-kind" class="text-label-s">{m.plan_kind_label()}</label>
 			<select id="plan-kind" name="kind" class={input} bind:value={kind}>
@@ -83,7 +108,7 @@
 				class={input}
 				maxlength="80"
 				required
-				value={values?.title ?? ''}
+				bind:value={title}
 				placeholder={m.plan_title_placeholder()}
 				aria-invalid={problem === 'title'}
 				aria-describedby={error ? 'plan-error' : undefined}
@@ -97,7 +122,7 @@
 				type="datetime-local"
 				class={input}
 				required
-				value={values?.when ?? ''}
+				bind:value={when}
 				aria-invalid={problem === 'when'}
 				aria-describedby={error ? 'plan-error' : undefined}
 			/>
@@ -121,7 +146,7 @@
 			</p>
 		{/if}
 		<div class="flex flex-wrap gap-3 sm:col-span-2">
-			<button type="submit" class={primaryButton}>{m.plan_add()}</button>
+			<button type="submit" class={primaryButton}>{editing ? m.plan_save() : m.plan_add()}</button>
 			<button type="button" class={secondaryButton} onclick={() => dialog?.close()}>
 				{m.plan_cancel()}
 			</button>

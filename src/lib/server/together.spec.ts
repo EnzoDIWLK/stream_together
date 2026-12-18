@@ -8,10 +8,14 @@ import {
 	deletePlan,
 	freeHours,
 	nextVisit,
+	pastPlans,
 	removeFilm,
+	reviews,
 	setFreeHours,
+	setReview,
 	setWatched,
 	upcomingPlans,
+	updatePlan,
 	validFreeHours,
 	watchlist
 } from './together';
@@ -105,5 +109,32 @@ describe('free hours', () => {
 		expect(validFreeHours(22, 8)).toBe(false);
 		expect(validFreeHours(8.25, 10)).toBe(false);
 		expect(validFreeHours(-1, 10)).toBe(false);
+	});
+});
+
+describe('editing plans and reviewing films', () => {
+	it("changes only the couple's own plans, and lists past ones", () => {
+		const id = addPlan(db, couple, enzo, { kind: 'call', title: 'Call', startsAt: 5_000 });
+		expect(updatePlan(db, otherCouple, id, { kind: 'date', title: 'X', startsAt: 1 })).toBe(false);
+		expect(updatePlan(db, couple, id, { kind: 'visit', title: 'Lin lands', startsAt: 2_000 })).toBe(
+			true
+		);
+		expect(pastPlans(db, couple, 3_000)).toEqual([
+			expect.objectContaining({ kind: 'visit', title: 'Lin lands', startsAt: 2_000 })
+		]);
+	});
+
+	it('keeps one rating and note per person and film', () => {
+		const film = addFilm(db, couple, enzo, 'Amélie');
+		expect(setReview(db, couple, film, enzo, { rating: 5, note: ' Loved the music ' }, 1)).toBe(
+			true
+		);
+		expect(setReview(db, couple, film, lin, { rating: 9, note: 'x'.repeat(2000) }, 2)).toBe(true);
+		expect(setReview(db, couple, film, enzo, { rating: 4, note: 'Loved it' }, 3)).toBe(true);
+		expect(setReview(db, otherCouple, film, enzo, { rating: 1, note: '' })).toBe(false);
+		const all = reviews(db, couple);
+		expect(all.find((r) => r.userId === enzo)).toMatchObject({ rating: 4, note: 'Loved it' });
+		expect(all.find((r) => r.userId === lin)).toMatchObject({ rating: null });
+		expect(all.find((r) => r.userId === lin)?.note).toHaveLength(1000);
 	});
 });

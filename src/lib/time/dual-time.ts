@@ -132,3 +132,21 @@ export function skyFor(hour: number): 'day' | 'evening' | 'night' {
 	if ((hour >= 17 && hour < 21) || (hour >= 5 && hour < 7)) return 'evening';
 	return 'night';
 }
+
+/** The datetime-local value ("2027-01-20T18:30") of a moment in a time zone. */
+export function toLocalInput(at: number, timeZone: string): string {
+	const parts = Object.fromEntries(
+		new Intl.DateTimeFormat('en-CA', {
+			timeZone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+			hourCycle: 'h23'
+		})
+			.formatToParts(new Date(at))
+			.map((p) => [p.type, p.value])
+	);
+	return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}

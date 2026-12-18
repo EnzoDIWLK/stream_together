@@ -1,9 +1,12 @@
 import type {
 	Anchor,
+	AnchorReason,
+	ChatLine,
 	ClientMessage,
 	IceServer,
 	MediaInfo,
 	Peer,
+	Reaction,
 	ServerMessage
 } from '../../../realtime/server';
 import { estimateClock, leadTime, type ClockEstimate, type ClockSample } from './clock';
@@ -27,6 +30,10 @@ const PING_EVERY_MS = 10_000;
 const DRIFT_CHECK_MS = 1_000;
 /** A stall shorter than this is ignored: short hiccups right after a seek are normal. */
 const STALL_GRACE_MS = 700;
+/** The "Ready?" countdown before a film starts from a pause. */
+const COUNTDOWN_MS = 3_000;
+/** How often this side remembers where the film is, to resume after the server forgot the room. */
+const SAVE_EVERY_MS = 1_000;
 
 /**
  * One person's connection to a movie room. It keeps a shared clock with the realtime server,
@@ -45,6 +52,11 @@ export class RoomSession {
 	sync = $state<SyncState>('waiting');
 	/** The browser blocked playback until the person taps the page. */
 	needsTap = $state(false);
+	/** The room's chat, oldest first. */
+	chat = $state<ChatLine[]>([]);
+	/** Called for every reaction sent in the room (yours included), to float it over the film. */
+	onReact: ((emoji: Reaction, from: string) => void) | null = null;
+	#lastSave = 0;
 
 	#ws: WebSocket | null = null;
 	#url = '';
@@ -143,8 +155,67 @@ export class RoomSession {
 		if (media.ready) this.#applyAnchor();
 	}
 
+	/** Starts the film for everyone, after a short "Ready?" countdown when it was paused. */
 	play() {
-		this.#control('play', this.#positionAt(this.#scheduledAt()));
+		if (this.anchor?.playing) return;
+		const at = Math.max(this.#scheduledAt(), this.sharedNow() + COUNTDOWN_MS);
+		this.#send({
+			t: 'control',
+			action: 'play',
+			pos: this.#positionAt(at),
+			at,
+			reason: 'countdown'
+		});
+	}
+
+	/** Sends a chat line to everyone in the room. */
+	sendChat(text: string) {
+		const clean = text.trim();
+		if (clean) this.#send({ t: 'chat', text: clean });
+	}
+
+	/** Sends a reaction that floats over everyone's film. */
+	react(emoji: Reaction) {
+		this.#send({ t: 'react', emoji });
+	}
+
+	/**
+	 * Where this person last was in this room's film (saved on this device), if the film has
+	 * the same length. Used when the server no longer remembers the room.
+	 */
+	savedPosition(duration: number): number | null {
+		try {
+			const raw = localStorage.getItem(`lamplight:pos:${this.#room}`);
+			const saved = raw ? (JSON.parse(raw) as { pos: number; duration: number }) : null;
+			return saved && Math.abs(saved.duration - duration) < 2 ? saved.pos : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * The server forgot the room (it restarted) while this side was playing: tell it where the
+	 * film is, so everyone is back on one shared anchor.
+	 */
+	#restoreAnchor() {
+		const video = this.#video;
+		if (!video || video.paused || video.ended) return;
+		const at = this.#scheduledAt();
+		const pos = video.currentTime + (at - this.sharedNow()) / 1000;
+		this.#send({ t: 'control', action: 'play', pos, at, reason: 'user' });
+	}
+
+	#savePosition(video: HTMLVideoElement) {
+		if (Date.now() - this.#lastSave < SAVE_EVERY_MS || !Number.isFinite(video.duration)) return;
+		this.#lastSave = Date.now();
+		try {
+			localStorage.setItem(
+				`lamplight:pos:${this.#room}`,
+				JSON.stringify({ pos: video.currentTime, duration: video.duration })
+			);
+		} catch {
+			// Private browsing: nothing saved.
+		}
 	}
 
 	pause() {
@@ -223,6 +294,8 @@ export class RoomSession {
 					Object.entries(msg.media).filter(([id]) => id !== msg.you.id)
 				);
 				if (msg.anchor) this.#setAnchor(msg.anchor);
+				else this.#restoreAnchor();
+				this.chat = msg.chat;
 				if (this.myMedia) this.#send({ t: 'media', ...this.myMedia });
 				break;
 			case 'pong': {
@@ -260,6 +333,12 @@ export class RoomSession {
 			case 'signal':
 				this.onSignal?.(msg.from, msg.data);
 				break;
+			case 'chat':
+				this.chat = [...this.chat, msg.line].slice(-50);
+				break;
+			case 'react':
+				this.onReact?.(msg.emoji, msg.from);
+				break;
 		}
 	}
 
@@ -283,7 +362,7 @@ export class RoomSession {
 		return this.#video?.currentTime ?? 0;
 	}
 
-	#control(action: 'play' | 'pause' | 'seek', pos: number, reason: 'user' | 'buffering' = 'user') {
+	#control(action: 'play' | 'pause' | 'seek', pos: number, reason: AnchorReason = 'user') {
 		if (reason === 'user') this.#pausedForStall = false;
 		this.#send({ t: 'control', action, pos, at: this.#scheduledAt(), reason });
 	}
@@ -326,6 +405,7 @@ export class RoomSession {
 			return;
 		}
 		if (!anchor.playing || this.sharedNow() < anchor.at || video.paused || video.seeking) return;
+		this.#savePosition(video);
 		const expected = expectedPosition(anchor, this.sharedNow(), video.duration);
 		const correction = driftCorrection(video.currentTime, expected);
 		if (correction.kind === 'seek') {

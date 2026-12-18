@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { liveSpaceUpdates } from '#lib/live.js';
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { differenceLabel } from '#lib/time/difference.js';
-	import type { PlanKind } from '#lib/server/together.js';
+	import type { Plan, PlanKind } from '#lib/server/together.js';
+	import type { OpenOptions } from './PlanDialog.svelte';
 	import { input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
 	import Field from '#lib/ui/Field.svelte';
 	import Window from '#lib/ui/Window.svelte';
@@ -50,42 +51,21 @@
 		return () => clearInterval(id);
 	});
 
-	// Live updates: when either of you changes something, reload the page's data.
-	onMount(() => {
-		let pending: ReturnType<typeof setTimeout> | undefined;
-		// Several changes in a row (or our own form's reload) trigger one refresh.
-		const refresh = () => {
-			clearTimeout(pending);
-			pending = setTimeout(() => void invalidateAll(), 150);
-		};
-		const events = new EventSource(resolve('/space/events'));
-		let dropped = false;
-		events.addEventListener('message', refresh);
-		events.addEventListener('error', () => (dropped = true));
-		// After a dropped connection (sleep, network change), catch up on what was missed.
-		events.addEventListener('open', () => {
-			if (dropped) refresh();
-			dropped = false;
-		});
-		const onVisible = () => {
-			if (document.visibilityState === 'visible') refresh();
-		};
-		document.addEventListener('visibilitychange', onVisible);
-		return () => {
-			clearTimeout(pending);
-			events.close();
-			document.removeEventListener('visibilitychange', onVisible);
-		};
-	});
+	liveSpaceUpdates();
+
 	const city = (tz: string) => tz.split('/').at(-1)?.replaceAll('_', ' ') ?? tz;
 	const inviteHref = $derived(resolve(localizeHref('/space/invite') as Path));
 
 	/** The next call, date or other plan still to come (or started less than 3 hours ago). */
 	const nextPlan = $derived(data.plans.find((p) => p.kind !== 'visit') ?? null);
-	let planDialog: { open: (kind?: PlanKind) => void } | undefined = $state();
+	let planDialog: { open: (options?: OpenOptions) => void } | undefined = $state();
 	function addPlan(kind: PlanKind = 'visit') {
-		planDialog?.open(kind);
+		planDialog?.open({ kind });
 	}
+	function editPlan(plan: Plan) {
+		planDialog?.open({ plan });
+	}
+	const toWatch = $derived(data.films.filter((f) => !f.watchedAt));
 </script>
 
 <svelte:head><title>{m.space_title()}</title></svelte:head>
@@ -134,8 +114,15 @@
 				{now}
 				roomCode={space.roomCode}
 				onAdd={() => addPlan('call')}
+				onEdit={editPlan}
 			/>
-			<Countdown visit={data.nextVisit} me={space.me} {now} onPlan={() => addPlan('visit')} />
+			<Countdown
+				visit={data.nextVisit}
+				me={space.me}
+				{now}
+				onPlan={() => addPlan('visit')}
+				onEdit={editPlan}
+			/>
 		</div>
 	</div>
 
@@ -175,14 +162,17 @@
 
 	<div class="grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
 		<ComingUp
-			plans={data.plans}
+			plans={data.plans.slice(0, 5)}
 			me={space.me}
 			partner={space.partner}
 			{names}
 			onAdd={() => addPlan()}
+			onEdit={editPlan}
+			total={data.plans.length}
 		/>
 		<Watchlist
-			films={data.films}
+			films={toWatch.slice(0, 4)}
+			total={data.films.length}
 			meId={space.me.id}
 			{names}
 			values={filmForm}

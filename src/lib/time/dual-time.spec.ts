@@ -6,6 +6,7 @@ import {
 	localTime,
 	partOfDay,
 	skyFor,
+	toLocalInput,
 	sharedHours,
 	sharedHoursAround,
 	utcOffsetMinutes,
@@ -108,5 +109,13 @@ describe('localHour, partOfDay and skyFor', () => {
 		expect(skyFor(12)).toBe('day');
 		expect(skyFor(19.6)).toBe('evening');
 		expect(skyFor(23)).toBe('night');
+	});
+});
+
+describe('toLocalInput', () => {
+	it('is the inverse of zonedTimeToUtc', () => {
+		const at = zonedTimeToUtc('2027-03-28T12:00', 'Europe/Paris') ?? 0;
+		expect(toLocalInput(at, 'Europe/Paris')).toBe('2027-03-28T12:00');
+		expect(toLocalInput(at, 'Asia/Shanghai')).toBe('2027-03-28T18:00');
 	});
 });

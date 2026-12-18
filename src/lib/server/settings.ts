@@ -2,6 +2,7 @@ import { getSpace, isTimeZone, MIN_PASSWORD } from './accounts';
 import { transaction, type Db } from './db';
 import { hashPassword, verifyPassword } from './password';
 import { hashToken, newId } from './tokens';
+import { setReview } from './together';
 
 /** Account settings: profile, password, data export and deleting the account. */
 
@@ -102,14 +103,28 @@ export function exportData(db: Db, userId: string, now = Date.now()) {
 	const films = space
 		? (db
 				.prepare(
-					`SELECT title, added_by AS addedBy, added_at AS addedAt, watched_at AS watchedAt
+					`SELECT id, title, added_by AS addedBy, added_at AS addedAt, watched_at AS watchedAt
 					 FROM watchlist WHERE couple_id = ? ORDER BY added_at`
 				)
 				.all(space.id) as Array<{
+				id: string;
 				title: string;
 				addedBy: string | null;
 				addedAt: number;
 				watchedAt: number | null;
+			}>)
+		: [];
+	const allReviews = space
+		? (db
+				.prepare(
+					`SELECT r.film_id AS filmId, r.user_id AS userId, r.rating, r.note
+					 FROM film_reviews r JOIN watchlist w ON w.id = r.film_id WHERE w.couple_id = ?`
+				)
+				.all(space.id) as Array<{
+				filmId: string;
+				userId: string;
+				rating: number | null;
+				note: string;
 			}>)
 		: [];
 
@@ -141,7 +156,10 @@ export function exportData(db: Db, userId: string, now = Date.now()) {
 			title: f.title,
 			addedBy: who(f.addedBy),
 			addedAt: iso(f.addedAt),
-			watchedAt: iso(f.watchedAt)
+			watchedAt: iso(f.watchedAt),
+			reviews: allReviews
+				.filter((r) => r.filmId === f.id)
+				.map((r) => ({ by: who(r.userId), rating: r.rating, note: r.note }))
 		}))
 	};
 }
@@ -259,8 +277,9 @@ export function importData(
 				result.skipped++;
 				continue;
 			}
+			const filmId = newId();
 			addFilm.run(
-				newId(),
+				filmId,
 				space.id,
 				title,
 				who(f.addedBy),
@@ -268,6 +287,16 @@ export function importData(
 				time(f.watchedAt)
 			);
 			result.filmsAdded++;
+			// Ratings and notes, for the people of this space the file names.
+			for (const r of Array.isArray(f.reviews) ? f.reviews.slice(0, 10) : []) {
+				if (!isRecord(r)) continue;
+				const userId = who(r.by);
+				if (!userId) continue;
+				setReview(db, space.id, filmId, userId, {
+					rating: typeof r.rating === 'number' ? r.rating : null,
+					note: text(r.note) ?? ''
+				});
+			}
 		}
 
 		const hours = isRecord(data.account) ? data.account.freeHours : null;

@@ -20,6 +20,10 @@ RUN rm -f realtime/*.spec.ts
 # Accounts and couple data (SQLite) live here; mount a volume on it.
 RUN mkdir -p /app/data && chown node:node /app/data
 ENV DATABASE_PATH=/app/data/lamplight.db
+# Films uploaded to the library or shared between partners live next to the database.
+ENV MEDIA_PATH=/app/data/media
+# Large bodies are allowed only for film uploads (the site limits everything else to 1 MB).
+ENV BODY_SIZE_LIMIT=Infinity
 USER node
 EXPOSE 3000 8787
 CMD ["node", "build"]

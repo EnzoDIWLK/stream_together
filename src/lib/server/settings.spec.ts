@@ -3,7 +3,7 @@ import { acceptInvite, createInvite, getSpace, signIn, signUp } from './accounts
 import { openDb, type Db } from './db';
 import { createSession, validateSession } from './sessions';
 import { changePassword, deleteAccount, exportData, importData, updateProfile } from './settings';
-import { addFilm, addPlan, watchlist } from './together';
+import { addFilm, addPlan, reviews, setReview, watchlist } from './together';
 
 let db: Db;
 const PASSWORD = 'a long enough password';
@@ -172,5 +172,22 @@ describe('importing a data file', () => {
 		expect(importData(db, enzo, null)).toBeNull();
 		expect(importData(db, enzo, [1, 2])).toBeNull();
 		expect(importData(db, enzo, { account: {}, plans: 'x', watchList: [] })).toBeNull();
+	});
+});
+
+describe('ratings and notes in the data file', () => {
+	it('are exported and come back on upload', async () => {
+		const { enzo, space } = await pair();
+		const film = addFilm(db, space, enzo, 'Amélie');
+		setReview(db, space, film, enzo, { rating: 5, note: 'The music' });
+		const file = JSON.parse(JSON.stringify(exportData(db, enzo))) as unknown;
+		expect(JSON.stringify(file)).toContain('"by":"enzo","rating":5,"note":"The music"');
+		const mia = await account('enzo2');
+		db.prepare('UPDATE users SET name = ? WHERE id = ?').run('enzo', mia);
+		importData(db, mia, file);
+		const miaSpace = getSpace(db, mia)?.id ?? '';
+		expect(reviews(db, miaSpace)).toEqual([
+			expect.objectContaining({ userId: mia, rating: 5, note: 'The music' })
+		]);
 	});
 });

@@ -208,6 +208,7 @@
 		</div>
 		<nav aria-label={m.nav_footer()} class="flex flex-wrap gap-6 text-body-s">
 			<a href={href('/privacy')} class="text-on-band-muted">{m.nav_privacy()}</a>
+			<a href={href('/terms')} class="text-on-band-muted">{m.nav_terms()}</a>
 			{#each locales as locale (locale)}
 				<a
 					href={resolve(localizeHref('/', { locale }) as Path)}
