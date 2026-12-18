@@ -126,7 +126,7 @@
 		{#if floating}
 			<button
 				type="button"
-				class="flex size-8 items-center justify-center self-end rounded-full bg-black/55 text-white"
+				class="sr-only self-end rounded-full bg-black/70 text-white focus-visible:not-sr-only focus-visible:flex focus-visible:size-8 focus-visible:items-center focus-visible:justify-center"
 				aria-label={moveLabel}
 				onclick={() => (corner = clockwise[corner])}
 				onkeydown={key}
