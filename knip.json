@@ -1,5 +1,4 @@
 {
 	"$schema": "https://unpkg.com/knip@latest/schema.json",
-	"ignoreDependencies": ["@inlang/plugin-message-format", "@inlang/plugin-m-function-matcher"],
-	"entry": ["realtime/server.ts"]
+	"ignoreDependencies": ["@inlang/plugin-message-format", "@inlang/plugin-m-function-matcher"]
 }

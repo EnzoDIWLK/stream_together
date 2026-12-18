@@ -27,6 +27,7 @@
 			<a
 				href={resolve(localizeHref(page.url.pathname, { locale }) as Path)}
 				hreflang={locale}
+				data-sveltekit-reload
 				aria-current={locale === getLocale() ? 'true' : undefined}
 				class="py-2 text-ink aria-[current]:font-semibold"
 			>

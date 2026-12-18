@@ -30,7 +30,6 @@
 	"status_full": "This room already has two people. Start a new room instead.",
 	"partner_waiting": "Waiting for your partner to join",
 	"partner_here": "{name} is here",
-	"film_match": "Same film on both sides",
 	"film_mismatch": "Your films have different lengths. Check you both opened the same version.",
 	"film_partner_missing": "{name} hasn't opened the film yet",
 	"sync_in": "In sync",
@@ -40,5 +39,11 @@
 	"pause": "Pause",
 	"seek_label": "Position in the film",
 	"tap_to_start": "Your browser paused the film. Tap to start.",
-	"network_delay": "Network delay {ms} ms"
+	"network_delay": "Network delay {ms} ms",
+	"film_checking": "Checking that you both have the same film…",
+	"film_same_file": "Same file on both sides",
+	"film_same_film": "Same film in a different file. The timing should still match.",
+	"film_different": "These aren't the same film: the pictures don't match at the same moments. Open the same film to play.",
+	"film_unknown": "Same length, but the pictures couldn't be compared (the video link doesn't allow it).",
+	"play_anyway": "Play anyway"
 }

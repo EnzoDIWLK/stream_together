@@ -40,12 +40,3 @@ export function driftCorrection(actual: number, expected: number): Correction {
 	if (Math.abs(gap) > IN_SYNC_SECONDS) return { kind: 'rate', rate: gap > 0 ? 0.97 : 1.03 };
 	return { kind: 'none' };
 }
-
-/** True when two film lengths are close enough to be the same film (container rounding differs). */
-export function sameFilm(
-	a: number | null | undefined,
-	b: number | null | undefined
-): boolean | null {
-	if (!a || !b) return null;
-	return Math.abs(a - b) <= 1.5;
-}

@@ -28,9 +28,15 @@ export interface Anchor {
 }
 
 export interface MediaInfo {
-	/** Film length in seconds, used to check both people opened the same film. */
+	/** Film length in seconds. */
 	duration: number | null;
 	ready: boolean;
+	/** True while the browser is still computing the fingerprints below. */
+	checking: boolean;
+	/** "size:sha256" of a local file (sampled), or null for a link. */
+	fingerprint: string | null;
+	/** Picture fingerprints (16 hex characters each) at fixed moments of the film. */
+	frames: string[] | null;
 }
 
 export interface Peer {
@@ -42,7 +48,7 @@ export type ClientMessage =
 	| { t: 'join'; room: string; name: string }
 	| { t: 'ping'; id: number; c: number }
 	| { t: 'control'; action: 'play' | 'pause' | 'seek'; pos: number; at: number }
-	| { t: 'media'; duration: number | null; ready: boolean }
+	| ({ t: 'media' } & MediaInfo)
 	| { t: 'signal'; data: unknown };
 
 export type ServerMessage =
@@ -68,6 +74,8 @@ interface Room {
 }
 
 const ROOM_CODE = /^[a-z0-9-]{4,40}$/;
+const FINGERPRINT = /^\d{1,16}:[0-9a-f]{64}$/;
+const FRAME_PRINT = /^[0-9a-f]{16}$/;
 /** A scheduled action may not be further than this from the server clock. */
 const MAX_SCHEDULE_SKEW_MS = 30_000;
 
@@ -103,11 +111,28 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 				isFiniteNumber(o.at)
 				? { t: 'control', action: o.action, pos: o.pos, at: o.at }
 				: null;
-		case 'media':
-			return (o.duration === null || (isFiniteNumber(o.duration) && o.duration >= 0)) &&
-				typeof o.ready === 'boolean'
-				? { t: 'media', duration: o.duration, ready: o.ready }
-				: null;
+		case 'media': {
+			const durationOk = o.duration === null || (isFiniteNumber(o.duration) && o.duration >= 0);
+			const fingerprintOk =
+				o.fingerprint === undefined ||
+				o.fingerprint === null ||
+				(typeof o.fingerprint === 'string' && FINGERPRINT.test(o.fingerprint));
+			const framesOk =
+				o.frames === undefined ||
+				o.frames === null ||
+				(Array.isArray(o.frames) &&
+					o.frames.length <= 8 &&
+					o.frames.every((f) => typeof f === 'string' && FRAME_PRINT.test(f)));
+			if (!durationOk || typeof o.ready !== 'boolean' || !fingerprintOk || !framesOk) return null;
+			return {
+				t: 'media',
+				duration: o.duration as number | null,
+				ready: o.ready,
+				checking: o.checking === true,
+				fingerprint: (o.fingerprint as string | null | undefined) ?? null,
+				frames: (o.frames as string[] | null | undefined) ?? null
+			};
+		}
 		case 'signal':
 			return 'data' in o ? { t: 'signal', data: o.data } : null;
 		default:
@@ -200,7 +225,13 @@ export function startRealtimeServer(
 				return;
 			}
 			if (msg.t === 'media') {
-				const media = { duration: msg.duration, ready: msg.ready };
+				const media: MediaInfo = {
+					duration: msg.duration,
+					ready: msg.ready,
+					checking: msg.checking,
+					fingerprint: msg.fingerprint,
+					frames: msg.frames
+				};
 				room.media.set(peer.id, media);
 				broadcast(room, { t: 'media', id: peer.id, media }, ws);
 				return;

@@ -75,10 +75,14 @@ export class RoomSession {
 		if (video) this.#applyAnchor();
 	}
 
-	/** Reports this side's film length and whether it is loaded. */
-	setMedia(duration: number | null, ready: boolean) {
-		this.#send({ t: 'media', duration, ready });
-		if (ready) this.#applyAnchor();
+	/** This side's film details, as last reported to the partner. */
+	myMedia = $state<MediaInfo | null>(null);
+
+	/** Reports this side's film (length, readiness, fingerprints) to the partner. */
+	setMedia(media: MediaInfo) {
+		this.myMedia = media;
+		this.#send({ t: 'media', ...media });
+		if (media.ready) this.#applyAnchor();
 	}
 
 	play() {
@@ -143,6 +147,7 @@ export class RoomSession {
 				this.partner = msg.peers[0] ?? null;
 				this.partnerMedia = this.partner ? (msg.media[this.partner.id] ?? null) : null;
 				if (msg.anchor) this.#setAnchor(msg.anchor);
+				if (this.myMedia) this.#send({ t: 'media', ...this.myMedia });
 				break;
 			case 'pong': {
 				const sent = this.#pending.get(msg.id);

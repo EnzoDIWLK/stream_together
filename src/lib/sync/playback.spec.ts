@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driftCorrection, expectedPosition, sameFilm } from './playback';
+import { driftCorrection, expectedPosition } from './playback';
 
 describe('expectedPosition', () => {
 	const playing = { playing: true, pos: 100, at: 10_000 };
@@ -25,13 +25,5 @@ describe('driftCorrection', () => {
 	});
 	it('jumps when the gap is large', () => {
 		expect(driftCorrection(53, 50)).toEqual({ kind: 'seek', to: 50 });
-	});
-});
-
-describe('sameFilm', () => {
-	it('accepts small container differences and flags real ones', () => {
-		expect(sameFilm(7_084.2, 7_084.9)).toBe(true);
-		expect(sameFilm(7_084, 5_400)).toBe(false);
-		expect(sameFilm(null, 5_400)).toBeNull();
 	});
 });

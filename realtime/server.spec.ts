@@ -104,6 +104,27 @@ describe('parseClientMessage', () => {
 			parseClientMessage(JSON.stringify({ t: 'control', action: 'play', pos: -1, at: 0 }))
 		).toBeNull();
 	});
+	it('accepts film fingerprints and rejects malformed ones', () => {
+		const media = {
+			t: 'media',
+			duration: 7084,
+			ready: true,
+			checking: false,
+			fingerprint: `123:${'a'.repeat(64)}`,
+			frames: ['0123456789abcdef']
+		};
+		expect(parseClientMessage(JSON.stringify(media))).toEqual(media);
+		expect(parseClientMessage(JSON.stringify({ ...media, fingerprint: 'nope' }))).toBeNull();
+		expect(parseClientMessage(JSON.stringify({ ...media, frames: ['xyz'] }))).toBeNull();
+		expect(parseClientMessage(JSON.stringify({ t: 'media', duration: 1, ready: false }))).toEqual({
+			t: 'media',
+			duration: 1,
+			ready: false,
+			checking: false,
+			fingerprint: null,
+			frames: null
+		});
+	});
 	it('trims and limits names', () => {
 		expect(parseClientMessage(JSON.stringify({ t: 'join', room: 'abcd', name: '  ' }))).toEqual({
 			t: 'join',

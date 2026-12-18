@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { RoomSession, realtimeUrl } from '#lib/sync/room-session.svelte.js';
-	import { expectedPosition, sameFilm } from '#lib/sync/playback.js';
+	import { expectedPosition } from '#lib/sync/playback.js';
+	import { compareFilms, fileFingerprint, type FilmPrint } from '#lib/sync/fingerprint.js';
+	import { captureFramePrints } from '#lib/sync/frames.js';
 	import { formatPosition } from '#lib/time/format.js';
 
 	const code = $derived(page.params.code ?? '');
@@ -12,6 +14,8 @@
 	let name = $state(readName());
 	let joined = $state(false);
 	let src = $state<string | null>(null);
+	let file: File | null = null;
+	let override = $state(false);
 	let objectUrl: string | null = null;
 	let linkInput = $state('');
 	let video = $state<HTMLVideoElement | null>(null);
@@ -27,10 +31,10 @@
 		}
 	}
 
-	function enter(event: SubmitEvent) {
-		event.preventDefault();
+	function join() {
 		try {
 			localStorage.setItem('lamplight:name', name.trim());
+			sessionStorage.setItem(`lamplight:joined:${code}`, '1');
 		} catch {
 			// Private browsing: the name just isn't remembered.
 		}
@@ -38,17 +42,36 @@
 		joined = true;
 	}
 
+	function enter(event: SubmitEvent) {
+		event.preventDefault();
+		join();
+	}
+
+	// Coming back to a room this tab was already in (for example after switching language): rejoin.
+	onMount(() => {
+		try {
+			if (name.trim() && sessionStorage.getItem(`lamplight:joined:${code}`)) join();
+		} catch {
+			// Storage unavailable: show the name form.
+		}
+	});
+
 	function pickFile(event: Event) {
-		const file = (event.currentTarget as HTMLInputElement).files?.[0];
-		if (!file) return;
+		const picked = (event.currentTarget as HTMLInputElement).files?.[0];
+		if (!picked) return;
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
-		objectUrl = URL.createObjectURL(file);
+		file = picked;
+		objectUrl = URL.createObjectURL(picked);
 		src = objectUrl;
+		override = false;
 	}
 
 	function useLink(event: SubmitEvent) {
 		event.preventDefault();
-		if (linkInput.trim()) src = linkInput.trim();
+		if (!linkInput.trim()) return;
+		file = null;
+		src = linkInput.trim();
+		override = false;
 	}
 
 	async function copyLink() {
@@ -59,6 +82,21 @@
 		} catch {
 			copied = false;
 		}
+	}
+
+	/** Reports the film right away, then again once its fingerprints are computed. */
+	async function checkFilm() {
+		const current = src;
+		duration = video?.duration ?? null;
+		if (!current || !duration) return;
+		const base = { duration, ready: true, fingerprint: null, frames: null };
+		session.setMedia({ ...base, checking: true });
+		const [fingerprint, frames] = await Promise.all([
+			file ? fileFingerprint(file).catch(() => null) : Promise.resolve(null),
+			captureFramePrints(current, duration)
+		]);
+		if (src !== current) return; // the film changed while checking
+		session.setMedia({ ...base, checking: false, fingerprint, frames });
 	}
 
 	$effect(() => {
@@ -81,7 +119,16 @@
 	});
 
 	const playing = $derived(session.anchor?.playing ?? false);
-	const filmCheck = $derived(sameFilm(duration, session.partnerMedia?.duration));
+	const noFilm: FilmPrint = { duration: null, checking: false, fingerprint: null, frames: null };
+	const filmCheck = $derived(
+		session.partner && session.partnerMedia?.ready
+			? compareFilms(session.myMedia ?? noFilm, session.partnerMedia)
+			: null
+	);
+	const blocked = $derived(
+		!override &&
+			(filmCheck === 'checking' || filmCheck === 'different' || filmCheck === 'different-length')
+	);
 	const statusText = $derived(
 		session.status === 'connecting'
 			? m.status_connecting()
@@ -151,12 +198,35 @@
 						{m.film_partner_missing({ name: session.partner.name })}
 					</span>
 				{/if}
-				{#if filmCheck === true}
-					<span class="rounded-full bg-surface px-4 py-2 text-ink-success ring-1 ring-line">
-						{m.film_match()}
+				{#if filmCheck === 'checking'}
+					<span class="rounded-full bg-surface px-4 py-2 ring-1 ring-line">
+						{m.film_checking()}
 					</span>
-				{:else if filmCheck === false}
-					<span class="rounded-full bg-tint px-4 py-2 text-ink-error">{m.film_mismatch()}</span>
+				{:else if filmCheck === 'same-file'}
+					<span class="rounded-full bg-surface px-4 py-2 text-ink-success ring-1 ring-line">
+						{m.film_same_file()}
+					</span>
+				{:else if filmCheck === 'same-film'}
+					<span class="rounded-full bg-surface px-4 py-2 text-ink-success ring-1 ring-line">
+						{m.film_same_film()}
+					</span>
+				{:else if filmCheck === 'unknown'}
+					<span class="rounded-full bg-surface px-4 py-2 ring-1 ring-line">{m.film_unknown()}</span>
+				{:else if filmCheck === 'different' || filmCheck === 'different-length'}
+					<span
+						class="flex flex-wrap items-center gap-3 rounded-2xl bg-tint px-4 py-2 text-ink-error"
+					>
+						{filmCheck === 'different' ? m.film_different() : m.film_mismatch()}
+						{#if !override}
+							<button
+								type="button"
+								class="font-semibold underline"
+								onclick={() => (override = true)}
+							>
+								{m.play_anyway()}
+							</button>
+						{/if}
+					</span>
 				{/if}
 				{#if session.clock}
 					<span class="px-2 py-2 text-ink-3">
@@ -206,10 +276,7 @@
 						class="aspect-video w-full"
 						playsinline
 						preload="auto"
-						onloadedmetadata={() => {
-							duration = video?.duration ?? null;
-							session.setMedia(duration, true);
-						}}
+						onloadedmetadata={() => void checkFilm()}
 					></video>
 					{#if session.needsTap}
 						<button
@@ -229,7 +296,7 @@
 						class="flex size-11 items-center justify-center rounded-full bg-[var(--color-text-on-band)] text-[var(--color-bg-band)]"
 						aria-label={playing ? m.pause() : m.play()}
 						onclick={() => session.toggle()}
-						disabled={session.status !== 'connected'}
+						disabled={session.status !== 'connected' || (blocked && !playing)}
 					>
 						{#if playing}
 							<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -257,7 +324,7 @@
 						step="1"
 						value={position}
 						onchange={(e) => session.seek(Number(e.currentTarget.value))}
-						disabled={!duration || session.status !== 'connected'}
+						disabled={!duration || session.status !== 'connected' || blocked}
 					/>
 					<span class="text-sm text-on-band-muted tabular-nums">
 						{formatPosition(position)} / {formatPosition(duration ?? 0)}

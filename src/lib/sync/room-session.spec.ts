@@ -83,8 +83,15 @@ describe('RoomSession with a real realtime server', () => {
 		const enzo = await join('media-test', 'Enzo');
 		const lin = await join('media-test', 'Lin');
 		await until(() => lin.session.partner !== null);
-		enzo.session.setMedia(7_084, true);
+		const media = {
+			duration: 7_084,
+			ready: true,
+			checking: false,
+			fingerprint: null,
+			frames: null
+		};
+		enzo.session.setMedia(media);
 		await until(() => lin.session.partnerMedia !== null);
-		expect(lin.session.partnerMedia).toEqual({ duration: 7_084, ready: true });
+		expect(lin.session.partnerMedia).toEqual(media);
 	});
 });
