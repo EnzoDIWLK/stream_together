@@ -12,9 +12,13 @@
 	let { data, form }: PageProps = $props();
 
 	let timeZone = $state('');
+	// The official list misses some names devices use ("UTC", older ones like "Asia/Calcutta"),
+	// so the device's own time zone is always offered and picked by default.
+	let zones = $derived([...data.timeZones]);
 	onMount(() => {
-		// Default to this device's time zone; the person can change it.
-		timeZone ||= Intl.DateTimeFormat().resolvedOptions().timeZone;
+		const own = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+		if (!zones.includes(own)) zones = [own, ...zones];
+		timeZone ||= own;
 	});
 	$effect(() => {
 		if (form?.timeZone) timeZone = form.timeZone;
@@ -112,7 +116,7 @@
 					aria-describedby={describedBy}
 					aria-invalid={invalid}
 				>
-					{#each data.timeZones as tz (tz)}
+					{#each zones as tz (tz)}
 						<option value={tz}>{tz.replaceAll('_', ' ')}</option>
 					{/each}
 				</select>
