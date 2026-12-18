@@ -13,7 +13,10 @@ export type RoomStatus =
 	'idle' | 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed' | 'denied' | 'replaced';
 
 /** Fetches a fresh room ticket from the site (null when the person may not enter). */
-export type TicketSource = () => Promise<string | null>;
+type TicketSource = () => Promise<string | null>;
+
+/** How to enter: a private room shows a ticket from the site, a guest room just a name. */
+export type RoomEntry = { ticket: TicketSource } | { name: string };
 
 /** Close code the realtime service uses when the same person opens the room in another tab. */
 const REPLACED = 4000;
@@ -33,8 +36,10 @@ const STALL_GRACE_MS = 700;
 export class RoomSession {
 	status = $state<RoomStatus>('idle');
 	me = $state<Peer | null>(null);
-	partner = $state<Peer | null>(null);
-	partnerMedia = $state<MediaInfo | null>(null);
+	/** Everyone else in the room, in the order they arrived. */
+	peers = $state<Peer[]>([]);
+	/** Each other person's film details, by their id. */
+	peerMedia = $state<Record<string, MediaInfo>>({});
 	anchor = $state<Anchor | null>(null);
 	clock = $state<ClockEstimate | null>(null);
 	sync = $state<SyncState>('waiting');
@@ -44,7 +49,7 @@ export class RoomSession {
 	#ws: WebSocket | null = null;
 	#url = '';
 	#room = '';
-	#getTicket: TicketSource = () => Promise.resolve(null);
+	#entry: RoomEntry = { name: 'Guest' };
 	#video: HTMLVideoElement | null = null;
 	#samples: ClockSample[] = [];
 	#pingId = 0;
@@ -65,10 +70,10 @@ export class RoomSession {
 		return Date.now() + (this.clock?.offset ?? 0);
 	}
 
-	connect(url: string, room: string, getTicket: TicketSource) {
+	connect(url: string, room: string, entry: RoomEntry) {
 		this.#url = url;
 		this.#room = room;
-		this.#getTicket = getTicket;
+		this.#entry = entry;
 		this.#closedByUser = false;
 		this.#open();
 	}
@@ -83,12 +88,12 @@ export class RoomSession {
 
 	/** TURN/STUN servers for the video call, handed out by the realtime server on joining. */
 	iceServers = $state<IceServer[]>([]);
-	/** Called with each video-call message from the partner. */
-	onSignal: ((data: unknown) => void) | null = null;
+	/** Called with each video-call message, and who sent it. */
+	onSignal: ((from: string, data: unknown) => void) | null = null;
 
-	/** Sends a video-call message (offer, answer, network candidate) to the partner. */
-	sendSignal(data: unknown) {
-		this.#send({ t: 'signal', data });
+	/** Sends a video-call message (offer, answer, network candidate) to one person, or to everyone. */
+	sendSignal(to: string | null, data: unknown) {
+		this.#send({ t: 'signal', to, data });
 	}
 
 	/** Gives the session the page's <video>. Call again with null when it goes away. */
@@ -166,14 +171,18 @@ export class RoomSession {
 	/** Connected: show a fresh ticket (they only live two minutes), then start the clock pings. */
 	async #join(ws: WebSocket) {
 		this.#retry = 0;
-		const ticket = await this.#getTicket().catch(() => null);
-		if (ws !== this.#ws) return;
-		if (!ticket) {
-			this.status = 'denied';
-			ws.close();
-			return;
+		if ('name' in this.#entry) {
+			this.#send({ t: 'join', room: this.#room, ticket: null, name: this.#entry.name });
+		} else {
+			const ticket = await this.#entry.ticket().catch(() => null);
+			if (ws !== this.#ws) return;
+			if (!ticket) {
+				this.status = 'denied';
+				ws.close();
+				return;
+			}
+			this.#send({ t: 'join', room: this.#room, ticket, name: null });
 		}
-		this.#send({ t: 'join', room: this.#room, ticket });
 		for (let i = 0; i < FIRST_PINGS; i++)
 			this.#timers.push(setTimeout(() => this.#ping(), i * 120));
 		this.#pingTimer = setInterval(() => this.#ping(), PING_EVERY_MS);
@@ -196,7 +205,7 @@ export class RoomSession {
 			this.#stopTimers();
 			if (event.code === REPLACED) this.status = 'replaced';
 			if (this.#closedByUser || ['full', 'denied', 'replaced'].includes(this.status)) return;
-			this.partner = null;
+			this.peers = [];
 			this.#retry++;
 			this.status = 'reconnecting';
 			this.#timers.push(setTimeout(() => this.#open(), Math.min(10_000, 1_000 * 2 ** this.#retry)));
@@ -209,8 +218,10 @@ export class RoomSession {
 				this.status = 'connected';
 				this.me = msg.you;
 				this.iceServers = msg.iceServers;
-				this.partner = msg.peers[0] ?? null;
-				this.partnerMedia = this.partner ? (msg.media[this.partner.id] ?? null) : null;
+				this.peers = msg.peers;
+				this.peerMedia = Object.fromEntries(
+					Object.entries(msg.media).filter(([id]) => id !== msg.you.id)
+				);
 				if (msg.anchor) this.#setAnchor(msg.anchor);
 				if (this.myMedia) this.#send({ t: 'media', ...this.myMedia });
 				break;
@@ -225,20 +236,20 @@ export class RoomSession {
 				break;
 			}
 			case 'peer-joined':
-				this.partner = msg.peer;
-				this.partnerMedia = null;
+				this.peers = [...this.peers.filter((p) => p.id !== msg.peer.id), msg.peer];
 				break;
-			case 'peer-left':
-				if (this.partner?.id === msg.id) {
-					this.partner = null;
-					this.partnerMedia = null;
-				}
+			case 'peer-left': {
+				this.peers = this.peers.filter((p) => p.id !== msg.id);
+				this.peerMedia = Object.fromEntries(
+					Object.entries(this.peerMedia).filter(([id]) => id !== msg.id)
+				);
 				break;
+			}
 			case 'control':
 				this.#setAnchor(msg.anchor);
 				break;
 			case 'media':
-				if (this.partner?.id === msg.id) this.partnerMedia = msg.media;
+				if (msg.id !== this.me?.id) this.peerMedia = { ...this.peerMedia, [msg.id]: msg.media };
 				break;
 			case 'error':
 				if (msg.code === 'room-full' || msg.code === 'not-allowed') {
@@ -247,7 +258,7 @@ export class RoomSession {
 				}
 				break;
 			case 'signal':
-				this.onSignal?.(msg.data);
+				this.onSignal?.(msg.from, msg.data);
 				break;
 		}
 	}

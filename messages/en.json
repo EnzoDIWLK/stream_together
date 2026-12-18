@@ -120,5 +120,22 @@
 	"status_denied": "You can't enter this room. Open your movie room from Your space.",
 	"status_replaced": "This room is open in another tab or window.",
 	"room_use_here": "Use it here instead",
-	"room_partner_not_joined": "Your partner hasn't joined your space yet. Invite them from Your space to watch together."
+	"room_partner_not_joined": "Your partner hasn't joined your space yet. Invite them from Your space to watch together.",
+	"room_private_title": "Your private room",
+	"room_private_hint": "Only you and your partner can enter it.",
+	"room_guest_title": "Guest room",
+	"room_guest_hint": "Watch with up to 4 people. Anyone with the link can join with just a name, no account needed.",
+	"room_guest_create": "Start a guest room",
+	"room_join_label": "Got a room link? Paste it here",
+	"room_join": "Join room",
+	"room_join_error": "That doesn't look like a room link. Paste the whole link you were sent.",
+	"room_name_label": "Your name",
+	"room_enter": "Enter the room",
+	"room_guest_badge": "Guest room: up to 4 people. Anyone with the link can join.",
+	"status_full_guest": "This guest room already has 4 people.",
+	"people_here": "Here: {names}",
+	"film_partner_missing_names": "Not opened the film yet: {names}",
+	"film_different_named": "{name}'s film isn't the same: the pictures don't match at the same moments.",
+	"film_mismatch_named": "{name}'s film has a different length. Check you all opened the same version.",
+	"guest_waiting": "Waiting for others to join. Send them the link of this page."
 }

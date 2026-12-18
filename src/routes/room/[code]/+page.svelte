@@ -13,15 +13,43 @@
 	import type { PageProps } from './$types';
 
 	const code = $derived(page.params.code ?? '');
+	let { data }: PageProps = $props();
 	const session = new RoomSession();
-	const call = new CallSession(session);
+	const call = new CallSession(session, { endForEveryone: () => data.kind === 'private' });
 
-	// Start, restart or end the call as the partner joins, reconnects or leaves.
+	// Start, restart or end call connections as people arrive, reconnect or leave.
 	$effect(() => {
-		call.partnerChanged(session.partner?.id ?? null);
+		call.peersChanged(session.peers.map((p) => p.id));
 	});
 
-	let { data }: PageProps = $props();
+	/** Everyone else's names, by id. */
+	const names = $derived(Object.fromEntries(session.peers.map((p) => [p.id, p.name])));
+	const list = (ids: string[]) => ids.map((id) => names[id] ?? '').join(', ');
+
+	// Guest rooms ask for a name; private rooms use the account's.
+	let guestName = $state(readName());
+	let entered = $state(false);
+
+	function readName(): string {
+		try {
+			return localStorage.getItem('lamplight:name') ?? '';
+		} catch {
+			return '';
+		}
+	}
+
+	function enterGuest(event?: SubmitEvent) {
+		event?.preventDefault();
+		const name = guestName.trim() || 'Guest';
+		try {
+			localStorage.setItem('lamplight:name', name);
+			sessionStorage.setItem(`lamplight:joined:${code}`, '1');
+		} catch {
+			// Private browsing: the name just isn't remembered.
+		}
+		session.connect(realtimeUrl(location), code, { name });
+		entered = true;
+	}
 	let src = $state<string | null>(null);
 	let file: File | null = null;
 	let override = $state(false);
@@ -65,7 +93,18 @@
 	}
 
 	onMount(() => {
-		session.connect(realtimeUrl(location), code, fetchTicket);
+		if (data.kind === 'private') {
+			session.connect(realtimeUrl(location), code, { ticket: fetchTicket });
+			entered = true;
+			return;
+		}
+		guestName ||= data.myName ?? '';
+		// Coming back to a guest room this tab was already in (e.g. after switching language): rejoin.
+		try {
+			if (guestName.trim() && sessionStorage.getItem(`lamplight:joined:${code}`)) enterGuest();
+		} catch {
+			// Storage unavailable: show the name form.
+		}
 	});
 
 	function pickFile(event: Event) {
@@ -150,20 +189,40 @@
 
 	const playing = $derived(session.anchor?.playing ?? false);
 	const noFilm: FilmPrint = { duration: null, checking: false, fingerprint: null, frames: null };
+	/** My film compared with each person's who has opened theirs. */
+	const filmChecks = $derived(
+		session.peers.flatMap((p) => {
+			const theirs = session.peerMedia[p.id];
+			return theirs?.ready
+				? [{ id: p.id, result: compareFilms(session.myMedia ?? noFilm, theirs) }]
+				: [];
+		})
+	);
+	const mismatch = $derived(
+		filmChecks.find((c) => c.result === 'different' || c.result === 'different-length') ?? null
+	);
 	const filmCheck = $derived(
-		session.partner && session.partnerMedia?.ready
-			? compareFilms(session.myMedia ?? noFilm, session.partnerMedia)
-			: null
+		!filmChecks.length
+			? null
+			: mismatch
+				? mismatch.result
+				: filmChecks.some((c) => c.result === 'checking')
+					? 'checking'
+					: filmChecks.every((c) => c.result === 'same-file')
+						? 'same-file'
+						: filmChecks.every((c) => c.result === 'same-file' || c.result === 'same-film')
+							? 'same-film'
+							: 'unknown'
 	);
-	const blocked = $derived(
-		!override &&
-			(filmCheck === 'checking' || filmCheck === 'different' || filmCheck === 'different-length')
+	const missingFilm = $derived(
+		session.peers.filter((p) => !session.peerMedia[p.id]?.ready).map((p) => p.id)
 	);
+	const blocked = $derived(!override && (filmCheck === 'checking' || mismatch !== null));
 	const bufferText = $derived(
 		session.anchor && !session.anchor.playing && session.anchor.reason === 'buffering'
 			? session.anchor.by === session.me?.id
 				? m.buffer_self()
-				: m.buffer_waiting({ name: session.partner?.name ?? '' })
+				: m.buffer_waiting({ name: names[session.anchor.by] ?? '' })
 			: null
 	);
 	const callText = $derived(
@@ -173,8 +232,8 @@
 				? m.call_waiting()
 				: call.status === 'failed'
 					? m.call_failed()
-					: call.status === 'off' && call.endedByPartner
-						? m.call_ended({ name: session.partner?.name ?? '' })
+					: call.status === 'off' && call.endedBy
+						? m.call_ended({ name: names[call.endedBy] ?? '' })
 						: call.status === 'denied'
 							? {
 									blocked: m.call_denied(),
@@ -191,7 +250,9 @@
 			: session.status === 'reconnecting'
 				? m.status_reconnecting()
 				: session.status === 'full'
-					? m.status_full()
+					? data.kind === 'guest'
+						? m.status_full_guest()
+						: m.status_full()
 					: null
 	);
 </script>
@@ -218,7 +279,9 @@
 		</button>
 	</div>
 
-	{#if !data.partnerName}
+	{#if data.kind === 'guest'}
+		<p class="m-0 text-sm text-ink-3">{m.room_guest_badge()}</p>
+	{:else if !data.partnerName}
 		<p class="m-0 rounded-2xl bg-tint px-5 py-4">{m.room_partner_not_joined()}</p>
 	{/if}
 
@@ -237,17 +300,44 @@
 				</button>
 			{/if}
 		</div>
+	{:else if !entered}
+		<form
+			class="flex max-w-xl flex-col gap-2 rounded-2xl border border-line bg-surface p-6"
+			onsubmit={enterGuest}
+		>
+			<label for="guest-name" class="text-sm font-semibold">{m.room_name_label()}</label>
+			<div class="flex flex-wrap gap-3">
+				<input
+					id="guest-name"
+					class="min-w-0 flex-[1_1_220px] rounded-xl border border-line bg-page px-4 py-3"
+					bind:value={guestName}
+					maxlength="32"
+					autocomplete="given-name"
+					required
+				/>
+				<button
+					type="submit"
+					class="rounded-full bg-inverse px-6 py-3 font-semibold text-on-inverse"
+				>
+					{m.room_enter()}
+				</button>
+			</div>
+		</form>
 	{:else}
 		<div class="flex flex-wrap gap-3 text-sm" aria-live="polite">
 			{#if statusText}
 				<span class="rounded-full bg-tint px-4 py-2">{statusText}</span>
 			{:else}
 				<span class="rounded-full bg-surface px-4 py-2 ring-1 ring-line">
-					{session.partner ? m.partner_here({ name: session.partner.name }) : m.partner_waiting()}
+					{session.peers.length
+						? m.people_here({ names: list(session.peers.map((p) => p.id)) })
+						: data.kind === 'guest'
+							? m.guest_waiting()
+							: m.partner_waiting()}
 				</span>
-				{#if session.partner && duration && !session.partnerMedia?.ready}
+				{#if duration && missingFilm.length}
 					<span class="rounded-full bg-surface px-4 py-2 ring-1 ring-line">
-						{m.film_partner_missing({ name: session.partner.name })}
+						{m.film_partner_missing_names({ names: list(missingFilm) })}
 					</span>
 				{/if}
 				{#if filmCheck === 'checking'}
@@ -268,7 +358,9 @@
 					<span
 						class="flex flex-wrap items-center gap-3 rounded-2xl bg-tint px-4 py-2 text-ink-error"
 					>
-						{filmCheck === 'different' ? m.film_different() : m.film_mismatch()}
+						{mismatch?.result === 'different'
+							? m.film_different_named({ name: names[mismatch.id] ?? '' })
+							: m.film_mismatch_named({ name: names[mismatch?.id ?? ''] ?? '' })}
 						{#if !override}
 							<button
 								type="button"
@@ -360,7 +452,7 @@
 			<CallTiles
 				{call}
 				youLabel={m.call_you()}
-				partnerLabel={session.partner?.name ?? ''}
+				{names}
 				moveLabel={m.call_move()}
 				floating={false}
 			/>
@@ -431,12 +523,7 @@
 					ondblclick={() => void toggleFullscreen()}
 					role="presentation"
 				>
-					<CallTiles
-						{call}
-						youLabel={m.call_you()}
-						partnerLabel={session.partner?.name ?? ''}
-						moveLabel={m.call_move()}
-					/>
+					<CallTiles {call} youLabel={m.call_you()} {names} moveLabel={m.call_move()} />
 					{#if bufferText}
 						<p
 							class="absolute inset-x-0 bottom-0 z-10 m-0 bg-black/60 px-4 py-2 text-center text-sm"

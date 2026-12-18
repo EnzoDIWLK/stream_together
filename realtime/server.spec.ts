@@ -141,6 +141,41 @@ describe('realtime server', () => {
 		expect((await lin.next('peer-joined')).peer.id).toBe('Enzo');
 	});
 
+	it('lets up to 4 guests into a guest room, with just a name', async () => {
+		const names = ['Ana', 'Ben', 'Chloé', 'Dev'];
+		const guests = [];
+		for (const name of names) {
+			const c = await client();
+			c.send({ t: 'join', room: 'g-movie-night-1', name });
+			const w = await c.next('welcome');
+			expect(w.peers).toHaveLength(guests.length);
+			guests.push({ c, id: w.you.id });
+		}
+		const fifth = await client();
+		fifth.send({ t: 'join', room: 'g-movie-night-1', name: 'Eve' });
+		expect(await fifth.next('error')).toEqual({ t: 'error', code: 'room-full' });
+
+		// A call message addressed to one guest reaches only that guest.
+		const [ana, ben, chloe] = guests;
+		ana?.c.send({ t: 'signal', to: ben?.id, data: { hello: 'ben' } });
+		expect(await ben?.c.next('signal')).toEqual({
+			t: 'signal',
+			from: ana?.id,
+			data: { hello: 'ben' }
+		});
+		chloe?.c.send({ t: 'ping', id: 9, c: 0 });
+		await chloe?.c.next('pong');
+		// Chloé got nothing addressed to Ben (her next message would otherwise be the signal).
+		ana?.c.send({ t: 'signal', to: chloe?.id, data: { hello: 'chloé' } });
+		expect((await chloe?.c.next('signal'))?.data).toEqual({ hello: 'chloé' });
+	});
+
+	it('needs a ticket for a private room, a name alone is not enough', async () => {
+		const a = await client();
+		a.send({ t: 'join', room: 'warm-lamp-abcdefgh', name: 'Sneaky' });
+		expect(await a.next('error')).toEqual({ t: 'error', code: 'not-allowed' });
+	});
+
 	it('keeps rooms to two people', async () => {
 		for (const name of ['A', 'B']) {
 			const c = await client();
