@@ -27,6 +27,16 @@ when a direct connection is impossible, the video call (about 1–2 Mbit/s per d
 4. Caddy gets the HTTPS certificate on its own. coturn reuses it for TURN over TLS (port 5349);
    if coturn started before the certificate existed, run `docker compose restart coturn` once.
 
+## Backups
+
+Accounts and couple data are one SQLite file in the `lamplight_data` volume. Back it up daily,
+for example with a cron job that copies it safely while the site runs:
+
+```sh
+docker compose exec web node -e "require('node:sqlite'); new (require('node:sqlite').DatabaseSync)('/app/data/lamplight.db').exec(\"VACUUM INTO '/app/data/backup.db'\")"
+docker compose cp web:/app/data/backup.db ./lamplight-$(date +%F).db
+```
+
 ## Check it
 
 - `https://DOMAIN` shows the site; `https://DOMAIN/rt/health` answers `ok`.

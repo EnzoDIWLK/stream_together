@@ -8,3 +8,4 @@ playwright-report
 .github
 deploy
 *.md
+data

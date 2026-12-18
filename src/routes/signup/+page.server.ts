@@ -1,0 +1,46 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { localizeHref } from '#lib/paraglide/runtime.js';
+import { acceptInvite, readInvite, signUp } from '#lib/server/accounts.js';
+import { startSession } from '#lib/server/auth.js';
+import { db } from '#lib/server/db.js';
+import { field } from '#lib/server/form.js';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = ({ locals, url }) => {
+	const invite = url.searchParams.get('invite');
+	if (locals.user) redirect(303, localizeHref(invite ? `/join/${invite}` : '/space'));
+	const found = invite ? readInvite(db(), invite) : null;
+	return {
+		invite,
+		inviterName: found?.ok ? found.inviterName : null,
+		timeZones: Intl.supportedValuesOf('timeZone')
+	};
+};
+
+export const actions: Actions = {
+	default: async ({ request, cookies }) => {
+		const form = await request.formData();
+		const values = {
+			email: field(form, 'email'),
+			password: field(form, 'password'),
+			name: field(form, 'name'),
+			timeZone: field(form, 'timeZone')
+		};
+		const invite = field(form, 'invite');
+		const result = await signUp(db(), values);
+		if (!result.ok) {
+			return fail(400, {
+				errors: result.errors,
+				email: values.email,
+				name: values.name,
+				timeZone: values.timeZone
+			});
+		}
+		startSession(cookies, result.userId);
+		if (invite) {
+			const joined = acceptInvite(db(), result.userId, invite);
+			if (!joined.ok) redirect(303, localizeHref(`/join/${invite}`));
+		}
+		redirect(303, localizeHref('/space'));
+	}
+};

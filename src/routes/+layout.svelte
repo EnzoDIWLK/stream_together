@@ -8,7 +8,8 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
+	const href = (path: string) => resolve(localizeHref(path) as Path);
 	const names: Record<string, string> = { en: 'English', zh: '中文' };
 </script>
 
@@ -20,8 +21,18 @@
 <header
 	class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-10"
 >
-	<a href={resolve('/')} class="font-display text-2xl text-ink no-underline">{m.site_name()}</a>
-	<a href={resolve(localizeHref('/room') as Path)} class="py-2 text-sm text-ink">{m.nav_room()}</a>
+	<a href={href('/')} class="font-display text-2xl text-ink no-underline">{m.site_name()}</a>
+	<nav aria-label={m.site_name()} class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+		<a href={href('/room')} class="py-2 text-ink">{m.nav_room()}</a>
+		{#if data.user}
+			<a href={href('/space')} class="py-2 text-ink">{m.nav_space()}</a>
+			<form method="POST" action={href('/signout')}>
+				<button type="submit" class="py-2 text-ink underline">{m.nav_signout()}</button>
+			</form>
+		{:else}
+			<a href={href('/signin')} class="py-2 text-ink">{m.nav_signin()}</a>
+		{/if}
+	</nav>
 	<nav aria-label={m.language()} class="flex gap-4 text-sm">
 		{#each locales as locale (locale)}
 			<a
