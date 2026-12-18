@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { acceptInvite, readInvite, signUp } from '#lib/server/accounts.js';
-import { startSession } from '#lib/server/auth.js';
+import { signUpLimiter, startSession } from '#lib/server/auth.js';
 import { db } from '#lib/server/db.js';
 import { field } from '#lib/server/form.js';
 import { spaceChanged } from '#lib/server/space-events.js';
@@ -19,7 +19,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies }) => {
+	default: async ({ request, cookies, getClientAddress }) => {
 		const form = await request.formData();
 		const values = {
 			email: field(form, 'email'),
@@ -28,6 +28,15 @@ export const actions: Actions = {
 			timeZone: field(form, 'timeZone')
 		};
 		const invite = field(form, 'invite');
+		if (!signUpLimiter.attempt(getClientAddress())) {
+			return fail(429, {
+				errors: [],
+				limited: true,
+				email: values.email,
+				name: values.name,
+				timeZone: values.timeZone
+			});
+		}
 		const result = await signUp(db(), values);
 		if (!result.ok) {
 			return fail(400, {

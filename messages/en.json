@@ -220,5 +220,9 @@
 	"settings_upload_done": "Plans added: {plans}. Films added: {films}. Already in your space: {skipped}.",
 	"settings_upload_missing": "Choose the file first.",
 	"settings_upload_large": "That file is larger than 500 KB. Data files from Lamplight are much smaller.",
-	"settings_upload_invalid": "That isn't a Lamplight data file. Use the file that “Download my data” saved."
+	"settings_upload_invalid": "That isn't a Lamplight data file. Use the file that “Download my data” saved.",
+	"join_problem_title": "Invite link",
+	"join_back_home": "Back to the home page",
+	"error_signup_limited": "Too many new accounts from this network. Wait an hour, then try again.",
+	"skip_to_content": "Skip to content"
 }

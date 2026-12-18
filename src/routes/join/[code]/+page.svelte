@@ -26,8 +26,15 @@
 
 <main class="mx-auto flex max-w-xl flex-col gap-8 px-5 pt-6 pb-24 sm:px-10">
 	{#if problem}
+		<h1 class="font-display text-[clamp(36px,5vw,52px)] leading-tight font-normal">
+			{m.join_problem_title()}
+		</h1>
 		<p class="m-0 rounded-2xl bg-tint px-6 py-5 text-lg" role="alert">{problemText[problem]()}</p>
-		<a href={href('/space')} class="text-ink-accent">{m.invite_back()}</a>
+		{#if data.signedIn}
+			<a href={href('/space')} class="text-ink-accent">{m.invite_back()}</a>
+		{:else}
+			<a href={href('/')} class="text-ink-accent">{m.join_back_home()}</a>
+		{/if}
 	{:else}
 		<div class="flex flex-col gap-3">
 			<h1 class="font-display text-[clamp(36px,5vw,52px)] leading-tight font-normal">

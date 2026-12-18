@@ -50,6 +50,11 @@
 	</div>
 
 	<form method="POST" class={card} use:enhance novalidate>
+		{#if form && 'limited' in form}
+			<p class="m-0 rounded-xl bg-tint px-4 py-3 text-ink-error" role="alert">
+				{m.error_signup_limited()}
+			</p>
+		{/if}
 		{#if data.invite}<input type="hidden" name="invite" value={data.invite} />{/if}
 		<Field id="name" label={m.form_name()} hint={m.form_name_hint()} error={has('name-missing')}>
 			{#snippet children({ id, describedBy, invalid })}

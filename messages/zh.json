@@ -220,5 +220,9 @@
 	"settings_upload_done": "新增计划：{plans}。新增电影：{films}。已在空间里：{skipped}。",
 	"settings_upload_missing": "请先选择文件。",
 	"settings_upload_large": "文件超过 500 KB。Lamplight 的数据文件要小得多。",
-	"settings_upload_invalid": "这不是 Lamplight 的数据文件。请使用「下载我的数据」保存的文件。"
+	"settings_upload_invalid": "这不是 Lamplight 的数据文件。请使用「下载我的数据」保存的文件。",
+	"join_problem_title": "邀请链接",
+	"join_back_home": "返回首页",
+	"error_signup_limited": "这个网络创建的新账号太多了。请一小时后再试。",
+	"skip_to_content": "跳到正文"
 }

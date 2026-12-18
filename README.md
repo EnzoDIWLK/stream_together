@@ -29,6 +29,8 @@ The site runs at http://localhost:5173, the Chinese version at `/zh`, the movie 
 
 ## Deploying
 
+Before going live, go through [docs/launch-checklist.md](docs/launch-checklist.md).
+
 See [deploy/README.md](deploy/README.md): one Docker Compose file runs the site, the realtime
 service, the TURN relay (coturn) and HTTPS (Caddy) on a single server.
 

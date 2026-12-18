@@ -18,6 +18,13 @@
 	<title>{m.site_name()}</title>
 </svelte:head>
 
+<a
+	href="#main"
+	class="sr-only z-50 rounded-full bg-inverse px-5 py-3 font-semibold text-on-inverse focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+>
+	{m.skip_to_content()}
+</a>
+
 <header
 	class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-10"
 >
@@ -49,4 +56,6 @@
 	</nav>
 </header>
 
-{@render children()}
+<div id="main" tabindex="-1" class="outline-none">
+	{@render children()}
+</div>
