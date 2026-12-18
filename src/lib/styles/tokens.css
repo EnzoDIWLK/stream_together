@@ -1,0 +1,152 @@
+/*
+ * Lamplight design tokens.
+ * Names match the Figma variables' code syntax (Color collection, Light and Dark modes),
+ * so a value changed in Figma maps to exactly one line here.
+ */
+:root {
+	/* Primitives */
+	--cocoa-950: #14100d;
+	--cocoa-900: #1e1814;
+	--cocoa-850: #2a221d;
+	--cocoa-800: #2a1d16;
+	--cocoa-750: #3b2a22;
+	--cocoa-720: #3a2e25;
+	--cocoa-700: #3e332b;
+	--cocoa-650: #4a372d;
+	--cocoa-600: #4a3e35;
+	--cocoa-550: #5a4538;
+	--cocoa-500: #6b5446;
+	--sand-400: #b9a694;
+	--sand-300: #d9c8b6;
+	--sand-250: #e0d2c2;
+	--sand-200: #e4d8c8;
+	--sand-150: #e8d7c6;
+	--sand-120: #e9dccb;
+	--sand-100: #f3e9dc;
+	--linen-50: #f6efe6;
+	--paper-25: #fbf7f1;
+	--amber-500: #e9a24b;
+	--amber-600: #c9822e;
+	--amber-800: #8a5214;
+	--sage-300: #a9c2a0;
+	--sage-400: #9caf94;
+	--sage-800: #4e6347;
+	--blush-300: #e8b9a8;
+	--clay-300: #e8968a;
+	--clay-700: #9c3b2e;
+
+	/* Spacing and radius */
+	--spacing-2xs: 4px;
+	--spacing-xs: 8px;
+	--spacing-sm: 12px;
+	--spacing-md: 16px;
+	--spacing-lg: 24px;
+	--spacing-xl: 32px;
+	--spacing-2xl: 48px;
+	--spacing-3xl: 64px;
+	--spacing-4xl: 96px;
+	--radius-sm: 6px;
+	--radius-md: 12px;
+	--radius-lg: 18px;
+	--radius-xl: 24px;
+	--radius-2xl: 28px;
+	--radius-full: 999px;
+}
+
+/* Light theme (default) */
+:root,
+[data-theme='light'] {
+	color-scheme: light;
+	--color-bg-page: var(--linen-50);
+	--color-bg-surface: var(--paper-25);
+	--color-bg-band: var(--cocoa-750);
+	--color-bg-band-raised: var(--cocoa-650);
+	--color-bg-tint: var(--sand-150);
+	--color-bg-accent: var(--amber-500);
+	--color-bg-inverse: var(--cocoa-750);
+	--color-bg-track: var(--cocoa-500);
+	--color-bg-track-soft: var(--linen-50);
+	--color-bg-highlight: var(--amber-600);
+	--color-window-frame: var(--cocoa-750);
+	--color-text-primary: var(--cocoa-750);
+	--color-text-secondary: var(--cocoa-550);
+	--color-text-muted: var(--cocoa-500);
+	--color-text-accent: var(--amber-800);
+	--color-text-success: var(--sage-800);
+	--color-text-error: var(--clay-700);
+	--color-text-on-band: var(--linen-50);
+	--color-text-on-band-muted: var(--sand-120);
+	--color-text-on-inverse: var(--linen-50);
+	--color-text-on-accent: var(--cocoa-800);
+	--color-text-on-tint: var(--cocoa-650);
+	--color-border-default: var(--sand-200);
+	--color-border-strong: var(--cocoa-750);
+	--color-border-on-band: var(--sand-120);
+	--color-border-focus: var(--amber-600);
+	--color-border-error: var(--clay-700);
+}
+
+/* Dark theme: explicit choice, or the system setting when no choice was made */
+[data-theme='dark'] {
+	color-scheme: dark;
+	--color-bg-page: var(--cocoa-900);
+	--color-bg-surface: var(--cocoa-850);
+	--color-bg-band: var(--cocoa-950);
+	--color-bg-band-raised: var(--cocoa-850);
+	--color-bg-tint: var(--cocoa-720);
+	--color-bg-accent: var(--amber-500);
+	--color-bg-inverse: var(--sand-100);
+	--color-bg-track: var(--cocoa-600);
+	--color-bg-track-soft: var(--cocoa-900);
+	--color-bg-highlight: var(--amber-500);
+	--color-window-frame: var(--cocoa-550);
+	--color-text-primary: var(--sand-100);
+	--color-text-secondary: var(--sand-300);
+	--color-text-muted: var(--sand-400);
+	--color-text-accent: var(--amber-500);
+	--color-text-success: var(--sage-300);
+	--color-text-error: var(--clay-300);
+	--color-text-on-band: var(--linen-50);
+	--color-text-on-band-muted: var(--sand-250);
+	--color-text-on-inverse: var(--cocoa-900);
+	--color-text-on-accent: var(--cocoa-800);
+	--color-text-on-tint: var(--sand-120);
+	--color-border-default: var(--cocoa-700);
+	--color-border-strong: var(--sand-100);
+	--color-border-on-band: var(--sand-250);
+	--color-border-focus: var(--amber-500);
+	--color-border-error: var(--clay-300);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		color-scheme: dark;
+		--color-bg-page: var(--cocoa-900);
+		--color-bg-surface: var(--cocoa-850);
+		--color-bg-band: var(--cocoa-950);
+		--color-bg-band-raised: var(--cocoa-850);
+		--color-bg-tint: var(--cocoa-720);
+		--color-bg-accent: var(--amber-500);
+		--color-bg-inverse: var(--sand-100);
+		--color-bg-track: var(--cocoa-600);
+		--color-bg-track-soft: var(--cocoa-900);
+		--color-bg-highlight: var(--amber-500);
+		--color-window-frame: var(--cocoa-550);
+		--color-text-primary: var(--sand-100);
+		--color-text-secondary: var(--sand-300);
+		--color-text-muted: var(--sand-400);
+		--color-text-accent: var(--amber-500);
+		--color-text-success: var(--sage-300);
+		--color-text-error: var(--clay-300);
+		--color-text-on-band: var(--linen-50);
+		--color-text-on-band-muted: var(--sand-250);
+		--color-text-on-inverse: var(--cocoa-900);
+		--color-text-on-accent: var(--cocoa-800);
+		--color-text-on-tint: var(--sand-120);
+		--color-border-default: var(--cocoa-700);
+		--color-border-strong: var(--sand-100);
+		--color-border-on-band: var(--sand-250);
+		--color-border-focus: var(--amber-500);
+		--color-border-error: var(--clay-300);
+	}
+}

@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/figtree';
+@import '../lib/styles/tokens.css';
+
+/* Expose the design tokens to Tailwind utilities (bg-page, text-primary, rounded-xl, …) */
+@theme inline {
+	--font-display: 'Fraunces Variable', Georgia, serif;
+	--font-sans: 'Figtree Variable', system-ui, sans-serif;
+
+	--color-page: var(--color-bg-page);
+	--color-surface: var(--color-bg-surface);
+	--color-band: var(--color-bg-band);
+	--color-band-raised: var(--color-bg-band-raised);
+	--color-tint: var(--color-bg-tint);
+	--color-accent: var(--color-bg-accent);
+	--color-inverse: var(--color-bg-inverse);
+	--color-highlight: var(--color-bg-highlight);
+	--color-frame: var(--color-window-frame);
+
+	--color-ink: var(--color-text-primary);
+	--color-ink-2: var(--color-text-secondary);
+	--color-ink-3: var(--color-text-muted);
+	--color-ink-accent: var(--color-text-accent);
+	--color-ink-success: var(--color-text-success);
+	--color-ink-error: var(--color-text-error);
+	--color-on-band: var(--color-text-on-band);
+	--color-on-band-muted: var(--color-text-on-band-muted);
+	--color-on-inverse: var(--color-text-on-inverse);
+	--color-on-accent: var(--color-text-on-accent);
+
+	--color-line: var(--color-border-default);
+	--color-line-strong: var(--color-border-strong);
+	--color-focus: var(--color-border-focus);
+
+	--radius-xl: var(--radius-xl);
+	--radius-2xl: var(--radius-2xl);
+}
+
+@layer base {
+	html {
+		background: var(--color-bg-page);
+		color: var(--color-text-primary);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+	}
+	:focus-visible {
+		outline: 3px solid var(--color-border-focus);
+		outline-offset: 3px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			transition-duration: 0.01ms !important;
+		}
+	}
+}

@@ -1,0 +1,11 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"site_name": "Lamplight",
+	"hero_title": "Two clocks, one couch.",
+	"hero_body": "A private space for the two of you: watch films in sync and see each other while you do, keep both your times in view, and count down to the next time you're in the same room.",
+	"coming_soon": "We're building it now. The movie room comes first.",
+	"clock_here": "Toulouse",
+	"clock_there": "Beijing",
+	"hours_ahead": "{hours} hours ahead",
+	"language": "Language"
+}
