@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { RoomSession, realtimeUrl } from '#lib/sync/room-session.svelte.js';
 	import { expectedPosition } from '#lib/sync/playback.js';
@@ -9,6 +10,7 @@
 	import { formatPosition } from '#lib/time/format.js';
 	import { CallSession } from '#lib/call/call-session.svelte.js';
 	import CallTiles from '#lib/call/CallTiles.svelte';
+	import type { PageProps } from './$types';
 
 	const code = $derived(page.params.code ?? '');
 	const session = new RoomSession();
@@ -19,8 +21,7 @@
 		call.partnerChanged(session.partner?.id ?? null);
 	});
 
-	let name = $state(readName());
-	let joined = $state(false);
+	let { data }: PageProps = $props();
 	let src = $state<string | null>(null);
 	let file: File | null = null;
 	let override = $state(false);
@@ -55,37 +56,16 @@
 		return () => document.removeEventListener('fullscreenchange', update);
 	});
 
-	function readName(): string {
-		try {
-			return localStorage.getItem('lamplight:name') ?? '';
-		} catch {
-			return '';
-		}
+	/** Asks the site for a room ticket; it only gives one to the two people of this room's space. */
+	async function fetchTicket(): Promise<string | null> {
+		const res = await fetch(resolve('/room/[code]/ticket', { code }));
+		if (!res.ok) return null;
+		const body = (await res.json()) as { ticket?: string };
+		return body.ticket ?? null;
 	}
 
-	function join() {
-		try {
-			localStorage.setItem('lamplight:name', name.trim());
-			sessionStorage.setItem(`lamplight:joined:${code}`, '1');
-		} catch {
-			// Private browsing: the name just isn't remembered.
-		}
-		session.connect(realtimeUrl(location), code, name.trim() || 'Guest');
-		joined = true;
-	}
-
-	function enter(event: SubmitEvent) {
-		event.preventDefault();
-		join();
-	}
-
-	// Coming back to a room this tab was already in (for example after switching language): rejoin.
 	onMount(() => {
-		try {
-			if (name.trim() && sessionStorage.getItem(`lamplight:joined:${code}`)) join();
-		} catch {
-			// Storage unavailable: show the name form.
-		}
+		session.connect(realtimeUrl(location), code, fetchTicket);
 	});
 
 	function pickFile(event: Event) {
@@ -238,29 +218,25 @@
 		</button>
 	</div>
 
-	{#if !joined}
-		<form
-			class="flex max-w-xl flex-col gap-2 rounded-2xl border border-line bg-surface p-6"
-			onsubmit={enter}
-		>
-			<label for="name" class="text-sm font-semibold">{m.room_name_label()}</label>
-			<div class="flex flex-wrap gap-3">
-				<input
-					id="name"
-					class="min-w-0 flex-[1_1_220px] rounded-xl border border-line bg-page px-4 py-3"
-					bind:value={name}
-					maxlength="32"
-					autocomplete="given-name"
-					required
-				/>
+	{#if !data.partnerName}
+		<p class="m-0 rounded-2xl bg-tint px-5 py-4">{m.room_partner_not_joined()}</p>
+	{/if}
+
+	{#if session.status === 'denied' || session.status === 'replaced'}
+		<div class="flex flex-wrap items-center gap-4 rounded-2xl bg-tint px-6 py-5" role="alert">
+			<p class="m-0 text-lg">
+				{session.status === 'denied' ? m.status_denied() : m.status_replaced()}
+			</p>
+			{#if session.status === 'replaced'}
 				<button
-					type="submit"
-					class="rounded-full bg-inverse px-6 py-3 font-semibold text-on-inverse"
+					type="button"
+					class="rounded-full bg-inverse px-5 py-2.5 font-semibold text-on-inverse"
+					onclick={() => location.reload()}
 				>
-					{m.room_enter()}
+					{m.room_use_here()}
 				</button>
-			</div>
-		</form>
+			{/if}
+		</div>
 	{:else}
 		<div class="flex flex-wrap gap-3 text-sm" aria-live="polite">
 			{#if statusText}

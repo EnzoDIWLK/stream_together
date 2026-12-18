@@ -9,7 +9,14 @@ import type {
 import { estimateClock, leadTime, type ClockEstimate, type ClockSample } from './clock';
 import { driftCorrection, expectedPosition, IN_SYNC_SECONDS, SEEK_SECONDS } from './playback';
 
-export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed';
+export type RoomStatus =
+	'idle' | 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed' | 'denied' | 'replaced';
+
+/** Fetches a fresh room ticket from the site (null when the person may not enter). */
+export type TicketSource = () => Promise<string | null>;
+
+/** Close code the realtime service uses when the same person opens the room in another tab. */
+const REPLACED = 4000;
 export type SyncState = 'waiting' | 'in-sync' | 'catching-up';
 
 const FIRST_PINGS = 8;
@@ -37,7 +44,7 @@ export class RoomSession {
 	#ws: WebSocket | null = null;
 	#url = '';
 	#room = '';
-	#name = '';
+	#getTicket: TicketSource = () => Promise.resolve(null);
 	#video: HTMLVideoElement | null = null;
 	#samples: ClockSample[] = [];
 	#pingId = 0;
@@ -58,10 +65,10 @@ export class RoomSession {
 		return Date.now() + (this.clock?.offset ?? 0);
 	}
 
-	connect(url: string, room: string, name: string) {
+	connect(url: string, room: string, getTicket: TicketSource) {
 		this.#url = url;
 		this.#room = room;
-		this.#name = name;
+		this.#getTicket = getTicket;
 		this.#closedByUser = false;
 		this.#open();
 	}
@@ -156,18 +163,28 @@ export class RoomSession {
 
 	// ----- internals -----
 
+	/** Connected: show a fresh ticket (they only live two minutes), then start the clock pings. */
+	async #join(ws: WebSocket) {
+		this.#retry = 0;
+		const ticket = await this.#getTicket().catch(() => null);
+		if (ws !== this.#ws) return;
+		if (!ticket) {
+			this.status = 'denied';
+			ws.close();
+			return;
+		}
+		this.#send({ t: 'join', room: this.#room, ticket });
+		for (let i = 0; i < FIRST_PINGS; i++)
+			this.#timers.push(setTimeout(() => this.#ping(), i * 120));
+		this.#pingTimer = setInterval(() => this.#ping(), PING_EVERY_MS);
+		this.#driftTimer = setInterval(() => this.#checkDrift(), DRIFT_CHECK_MS);
+	}
+
 	#open() {
 		this.status = this.#retry > 0 ? 'reconnecting' : 'connecting';
 		const ws = new WebSocket(this.#url);
 		this.#ws = ws;
-		ws.addEventListener('open', () => {
-			this.#retry = 0;
-			this.#send({ t: 'join', room: this.#room, name: this.#name });
-			for (let i = 0; i < FIRST_PINGS; i++)
-				this.#timers.push(setTimeout(() => this.#ping(), i * 120));
-			this.#pingTimer = setInterval(() => this.#ping(), PING_EVERY_MS);
-			this.#driftTimer = setInterval(() => this.#checkDrift(), DRIFT_CHECK_MS);
-		});
+		ws.addEventListener('open', () => void this.#join(ws));
 		ws.addEventListener('message', (e) => {
 			try {
 				this.#handle(JSON.parse(String(e.data)) as ServerMessage);
@@ -175,9 +192,10 @@ export class RoomSession {
 				// Ignore anything that isn't valid JSON from the server.
 			}
 		});
-		ws.addEventListener('close', () => {
+		ws.addEventListener('close', (event) => {
 			this.#stopTimers();
-			if (this.#closedByUser || this.status === 'full') return;
+			if (event.code === REPLACED) this.status = 'replaced';
+			if (this.#closedByUser || ['full', 'denied', 'replaced'].includes(this.status)) return;
 			this.partner = null;
 			this.#retry++;
 			this.status = 'reconnecting';
@@ -223,8 +241,8 @@ export class RoomSession {
 				if (this.partner?.id === msg.id) this.partnerMedia = msg.media;
 				break;
 			case 'error':
-				if (msg.code === 'room-full') {
-					this.status = 'full';
+				if (msg.code === 'room-full' || msg.code === 'not-allowed') {
+					this.status = msg.code === 'room-full' ? 'full' : 'denied';
 					this.#ws?.close();
 				}
 				break;

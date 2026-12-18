@@ -11,13 +11,6 @@
 	"nav_room": "电影房间",
 	"home_cta": "打开电影房间",
 	"room_title": "电影房间",
-	"room_intro": "创建一个房间并把链接发给对方，或者加入对方发来的房间。",
-	"room_create": "创建新房间",
-	"room_join_label": "房间链接或代码",
-	"room_join": "加入房间",
-	"room_join_error": "这看起来不像房间代码。请粘贴对方发来的完整链接。",
-	"room_name_label": "你的名字",
-	"room_enter": "进入房间",
 	"room_copy_link": "复制房间链接",
 	"room_copied": "链接已复制",
 	"room_film_title": "选择电影",
@@ -122,5 +115,10 @@
 	"space_paste_label": "收到了对方的链接？粘贴到这里",
 	"space_paste_hint": "粘贴完整的邀请链接，或链接末尾的代码。",
 	"space_paste_submit": "加入对方的空间",
-	"space_paste_invalid": "这不是邀请链接。请粘贴对方发来的完整链接（以 https:// 开头）。"
+	"space_paste_invalid": "这不是邀请链接。请粘贴对方发来的完整链接（以 https:// 开头）。",
+	"room_not_yours": "这个电影房间属于另一个空间。请从“我们的空间”打开你们的房间。",
+	"status_denied": "你无法进入这个房间。请从“我们的空间”打开你们的电影房间。",
+	"status_replaced": "这个房间已在另一个标签页或窗口中打开。",
+	"room_use_here": "改为在这里使用",
+	"room_partner_not_joined": "对方还没有加入你们的空间。请在“我们的空间”中邀请对方，一起看电影。"
 }

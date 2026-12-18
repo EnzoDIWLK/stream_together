@@ -10,9 +10,13 @@
  * It never sees the film itself. Run with: node --experimental-strip-types realtime/server.ts
  */
 import { createServer, type Server } from 'node:http';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { ticketSecret, verifyTicket } from './ticket.ts';
+
+/** Close code sent to a connection replaced by the same person in another tab. */
+export const REPLACED = 4000;
 
 export const MAX_PEERS = 2;
 
@@ -95,7 +99,7 @@ export interface Peer {
 }
 
 export type ClientMessage =
-	| { t: 'join'; room: string; name: string }
+	| { t: 'join'; room: string; ticket: string }
 	| { t: 'ping'; id: number; c: number }
 	| {
 			t: 'control';
@@ -122,7 +126,7 @@ export type ServerMessage =
 	| { t: 'control'; anchor: Anchor }
 	| { t: 'media'; id: string; media: MediaInfo }
 	| { t: 'signal'; from: string; data: unknown }
-	| { t: 'error'; code: 'room-full' | 'bad-message' | 'not-joined' };
+	| { t: 'error'; code: 'room-full' | 'bad-message' | 'not-joined' | 'not-allowed' };
 
 interface Room {
 	peers: Map<WebSocket, Peer>;
@@ -156,8 +160,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 	const o = m as Record<string, unknown>;
 	switch (o.t) {
 		case 'join':
-			return typeof o.room === 'string' && ROOM_CODE.test(o.room) && typeof o.name === 'string'
-				? { t: 'join', room: o.room, name: o.name.trim().slice(0, 32) || 'Guest' }
+			return typeof o.room === 'string' &&
+				ROOM_CODE.test(o.room) &&
+				typeof o.ticket === 'string' &&
+				o.ticket.length < 2_000
+				? { t: 'join', room: o.room, ticket: o.ticket }
 				: null;
 		case 'ping':
 			return isFiniteNumber(o.id) && isFiniteNumber(o.c) ? { t: 'ping', id: o.id, c: o.c } : null;
@@ -211,7 +218,8 @@ export interface RealtimeServer {
 export function startRealtimeServer(
 	port = 0,
 	now: () => number = Date.now,
-	ice: IceConfig = iceConfigFromEnv()
+	ice: IceConfig = iceConfigFromEnv(),
+	secret: string = ticketSecret()
 ): Promise<RealtimeServer> {
 	const rooms = new Map<string, Room>();
 	const http: Server = createServer((req, res) => {
@@ -247,13 +255,26 @@ export function startRealtimeServer(
 
 			if (msg.t === 'join') {
 				if (roomOf.has(ws)) return;
+				// Only the two people of the space that owns this room hold tickets for it.
+				const claims = verifyTicket(msg.ticket, msg.room, secret, now());
+				if (!claims) return send(ws, { t: 'error', code: 'not-allowed' });
 				const room: Room = rooms.get(msg.room) ?? {
 					peers: new Map<WebSocket, Peer>(),
 					anchor: null,
 					media: new Map<string, MediaInfo>()
 				};
+				// The same person opening the room again (another tab, a reload): the new
+				// connection takes over and the old one is told why it closed.
+				for (const [other, p] of room.peers) {
+					if (p.id !== claims.user) continue;
+					room.peers.delete(other);
+					room.media.delete(p.id);
+					roomOf.delete(other);
+					broadcast(room, { t: 'peer-left', id: p.id });
+					other.close(REPLACED, 'replaced');
+				}
 				if (room.peers.size >= MAX_PEERS) return send(ws, { t: 'error', code: 'room-full' });
-				const peer: Peer = { id: randomUUID(), name: msg.name };
+				const peer: Peer = { id: claims.user, name: claims.name };
 				const others = [...room.peers.values()];
 				room.peers.set(ws, peer);
 				rooms.set(msg.room, room);

@@ -7,17 +7,31 @@ import {
 	type RealtimeServer,
 	type ServerMessage
 } from './server';
+import { createTicket } from './ticket';
+
+const SECRET = 'test-secret';
+/** A join message with a valid ticket, as the site would issue it (server clock: 1 000 000). */
+const joinMsg = (room: string, name: string, user = name) => ({
+	t: 'join',
+	room,
+	ticket: createTicket({ room, user, name }, SECRET, 1_000_000)
+});
 
 let server: RealtimeServer;
 const sockets: WebSocket[] = [];
 
 beforeEach(async () => {
-	server = await startRealtimeServer(0, () => 1_000_000, {
-		stun: ['stun:turn.test:3478'],
-		turn: ['turn:turn.test:3478'],
-		secret: 's3cret',
-		ttlSeconds: 3600
-	});
+	server = await startRealtimeServer(
+		0,
+		() => 1_000_000,
+		{
+			stun: ['stun:turn.test:3478'],
+			turn: ['turn:turn.test:3478'],
+			secret: 's3cret',
+			ttlSeconds: 3600
+		},
+		SECRET
+	);
 });
 afterEach(async () => {
 	for (const ws of sockets.splice(0)) ws.close();
@@ -56,12 +70,12 @@ describe('realtime server', () => {
 
 	it('introduces partners and shares one anchor with both', async () => {
 		const a = await client();
-		a.send({ t: 'join', room: 'enzo-lin', name: 'Enzo' });
+		a.send(joinMsg('enzo-lin', 'Enzo'));
 		const welcomeA = await a.next('welcome');
 		expect(welcomeA.peers).toEqual([]);
 
 		const b = await client();
-		b.send({ t: 'join', room: 'enzo-lin', name: 'Lin' });
+		b.send(joinMsg('enzo-lin', 'Lin'));
 		const welcomeB = await b.next('welcome');
 		expect(welcomeB.peers.map((p) => p.name)).toEqual(['Enzo']);
 		expect((await a.next('peer-joined')).peer.name).toBe('Lin');
@@ -74,18 +88,18 @@ describe('realtime server', () => {
 
 	it('gives a rejoining partner the current anchor', async () => {
 		const a = await client();
-		a.send({ t: 'join', room: 'room-1', name: 'A' });
+		a.send(joinMsg('room-1', 'A'));
 		await a.next('welcome');
 		a.send({ t: 'control', action: 'pause', pos: 60, at: 1_000_000 });
 		await a.next('control');
 		const b = await client();
-		b.send({ t: 'join', room: 'room-1', name: 'B' });
+		b.send(joinMsg('room-1', 'B'));
 		expect((await b.next('welcome')).anchor).toMatchObject({ playing: false, pos: 60 });
 	});
 
 	it('passes on why playback paused', async () => {
 		const a = await client();
-		a.send({ t: 'join', room: 'room-4', name: 'A' });
+		a.send(joinMsg('room-4', 'A'));
 		await a.next('welcome');
 		a.send({ t: 'control', action: 'pause', pos: 12, at: 1_000_000, reason: 'buffering' });
 		expect((await a.next('control')).anchor).toMatchObject({ playing: false, reason: 'buffering' });
@@ -93,7 +107,7 @@ describe('realtime server', () => {
 
 	it('gives joined people TURN credentials, and only them', async () => {
 		const a = await client();
-		a.send({ t: 'join', room: 'room-5', name: 'A' });
+		a.send(joinMsg('room-5', 'A'));
 		const { iceServers } = await a.next('welcome');
 		expect(iceServers[0]).toEqual({ urls: ['stun:turn.test:3478'] });
 		expect(iceServers[1]).toMatchObject({
@@ -102,20 +116,45 @@ describe('realtime server', () => {
 		});
 	});
 
+	it('refuses people without a ticket for this room', async () => {
+		const a = await client();
+		a.send({ t: 'join', room: 'room-6', ticket: 'forged.ticket' });
+		expect(await a.next('error')).toEqual({ t: 'error', code: 'not-allowed' });
+		const b = await client();
+		b.send({ ...joinMsg('room-7', 'B'), room: 'room-6' });
+		expect(await b.next('error')).toEqual({ t: 'error', code: 'not-allowed' });
+	});
+
+	it('lets the same person take over from another tab', async () => {
+		const tab1 = await client();
+		tab1.send(joinMsg('room-8', 'Enzo'));
+		await tab1.next('welcome');
+		const lin = await client();
+		lin.send(joinMsg('room-8', 'Lin'));
+		await lin.next('welcome');
+		const tab2 = await client();
+		tab2.send(joinMsg('room-8', 'Enzo'));
+		const welcome = await tab2.next('welcome');
+		expect(welcome.you).toEqual({ id: 'Enzo', name: 'Enzo' });
+		expect(welcome.peers.map((p) => p.name)).toEqual(['Lin']);
+		expect(await lin.next('peer-left')).toEqual({ t: 'peer-left', id: 'Enzo' });
+		expect((await lin.next('peer-joined')).peer.id).toBe('Enzo');
+	});
+
 	it('keeps rooms to two people', async () => {
 		for (const name of ['A', 'B']) {
 			const c = await client();
-			c.send({ t: 'join', room: 'room-2', name });
+			c.send(joinMsg('room-2', name));
 			await c.next('welcome');
 		}
 		const c = await client();
-		c.send({ t: 'join', room: 'room-2', name: 'C' });
+		c.send(joinMsg('room-2', 'C'));
 		expect(await c.next('error')).toEqual({ t: 'error', code: 'room-full' });
 	});
 
 	it('refuses actions scheduled far from the server clock', async () => {
 		const a = await client();
-		a.send({ t: 'join', room: 'room-3', name: 'A' });
+		a.send(joinMsg('room-3', 'A'));
 		await a.next('welcome');
 		a.send({ t: 'control', action: 'play', pos: 0, at: 1_000_000 + 60_000 });
 		expect(await a.next('error')).toEqual({ t: 'error', code: 'bad-message' });
@@ -144,7 +183,8 @@ describe('iceServersFor', () => {
 describe('parseClientMessage', () => {
 	it('rejects malformed input', () => {
 		expect(parseClientMessage('not json')).toBeNull();
-		expect(parseClientMessage(JSON.stringify({ t: 'join', room: 'A B', name: 'x' }))).toBeNull();
+		expect(parseClientMessage(JSON.stringify({ t: 'join', room: 'A B', ticket: 'x' }))).toBeNull();
+		expect(parseClientMessage(JSON.stringify({ t: 'join', room: 'abcd' }))).toBeNull();
 		expect(
 			parseClientMessage(JSON.stringify({ t: 'control', action: 'play', pos: -1, at: 0 }))
 		).toBeNull();
@@ -168,13 +208,6 @@ describe('parseClientMessage', () => {
 			checking: false,
 			fingerprint: null,
 			frames: null
-		});
-	});
-	it('trims and limits names', () => {
-		expect(parseClientMessage(JSON.stringify({ t: 'join', room: 'abcd', name: '  ' }))).toEqual({
-			t: 'join',
-			room: 'abcd',
-			name: 'Guest'
 		});
 	});
 });

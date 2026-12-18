@@ -38,9 +38,3 @@ export function newRoomCode(
 	for (let i = 2; i < 10; i++) tail += ALPHABET[b(i) % ALPHABET.length];
 	return `${a}-${n}-${tail}`;
 }
-
-/** Normalises what someone typed or pasted (a code or a full room link) into a room code. */
-export function parseRoomCode(input: string): string | null {
-	const code = input.trim().toLowerCase().split('/').filter(Boolean).at(-1) ?? '';
-	return /^[a-z0-9-]{4,40}$/.test(code) ? code : null;
-}
