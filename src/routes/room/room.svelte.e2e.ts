@@ -26,6 +26,7 @@ test('the room page lets you start a new room', async ({ page }) => {
 
 test('the video call reaches the partner (fake camera)', async ({ browser, browserName }) => {
 	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	test.setTimeout(90_000);
 	const code = `call-${Date.now()}`;
 	const contextOptions = { permissions: ['camera', 'microphone'] };
 	const enzo = await (await browser.newContext(contextOptions)).newPage();
@@ -57,9 +58,12 @@ test('the video call reaches the partner (fake camera)', async ({ browser, brows
 		)
 		.toBeGreaterThan(0);
 
-	// Lin joins with her camera, then Enzo hangs up: the call ends on both sides.
+	// Receiving only, Lin still sees the button to turn her own camera on.
+	// Then she joins with her camera, and Enzo hangs up: the call ends on both sides.
 	await lin.getByRole('button', { name: 'Start video call' }).click();
 	await expect(lin.getByRole('button', { name: 'End call' })).toBeVisible();
+	// Lin's picture now reaches Enzo too.
+	await expect(enzo.locator('figcaption', { hasText: 'Lin' })).toBeVisible({ timeout: 20_000 });
 	await enzo.getByRole('button', { name: 'End call' }).click();
 	await expect(lin.getByText('Enzo ended the call')).toBeVisible();
 	await expect(lin.getByRole('button', { name: 'Start video call' })).toBeVisible();

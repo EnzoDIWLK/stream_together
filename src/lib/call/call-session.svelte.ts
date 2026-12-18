@@ -70,7 +70,14 @@ export class CallSession {
 		}
 		this.micOn = true;
 		this.cameraOn = true;
-		this.partnerChanged(this.#room.partner?.id ?? null);
+		const pc = this.#pc;
+		if (pc) {
+			// Already receiving the partner's picture: send ours on the same connection.
+			for (const track of this.localStream.getTracks()) pc.addTrack(track, this.localStream);
+			this.status = pc.connectionState === 'connected' ? 'connected' : 'connecting';
+		} else {
+			this.partnerChanged(this.#room.partner?.id ?? null);
+		}
 	}
 
 	/** Hangs up for both people and turns the camera off. */
@@ -126,6 +133,8 @@ export class CallSession {
 		pc.addEventListener('negotiationneeded', () => void this.#offer(pc));
 		pc.addEventListener('connectionstatechange', () => {
 			if (pc !== this.#pc) return;
+			// Someone only receiving (camera still off) stays 'off', with the Start button.
+			if (!this.localStream) return;
 			if (pc.connectionState === 'connected') this.status = 'connected';
 			else if (pc.connectionState === 'failed') {
 				this.status = 'failed';
