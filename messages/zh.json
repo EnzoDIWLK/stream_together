@@ -65,5 +65,8 @@
 	"call_not_found": "未找到摄像头或麦克风。请连接设备或确认已开启，然后重试。",
 	"call_in_use": "摄像头正被其他应用或窗口使用，或被 Windows 阻止。请关闭其他应用，或检查 Windows 设置 › 隐私 › 摄像头，然后重试。",
 	"call_insecure": "摄像头只能在安全地址上使用：请在本机打开 http://localhost:5173，或使用 HTTPS。",
-	"call_other": "摄像头无法启动。请刷新页面后重试。"
+	"call_other": "摄像头无法启动。请刷新页面后重试。",
+	"fullscreen_enter": "全屏",
+	"fullscreen_exit": "退出全屏",
+	"call_ended": "{name} 结束了通话"
 }

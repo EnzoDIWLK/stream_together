@@ -30,6 +30,8 @@ export class CallSession {
 	micOn = $state(true);
 	cameraOn = $state(true);
 	problem = $state<MediaProblem | null>(null);
+	/** True after the partner hung up, until either side starts a call again. */
+	endedByPartner = $state(false);
 
 	#room: RoomSession;
 	#pc: RTCPeerConnection | null = null;
@@ -47,6 +49,7 @@ export class CallSession {
 		if (this.localStream) return;
 		this.status = 'starting';
 		this.problem = null;
+		this.endedByPartner = false;
 		try {
 			if (!window.isSecureContext || !navigator.mediaDevices) throw new Error('insecure context');
 			this.localStream = await navigator.mediaDevices.getUserMedia({
@@ -70,9 +73,15 @@ export class CallSession {
 		this.partnerChanged(this.#room.partner?.id ?? null);
 	}
 
-	/** Hangs up and turns the camera off. */
+	/** Hangs up for both people and turns the camera off. */
 	stop() {
-		this.#room.sendSignal({ kind: 'hangup' } satisfies CallSignal);
+		if (this.localStream || this.remoteStream || this.#pc) {
+			this.#room.sendSignal({ kind: 'hangup' } satisfies CallSignal);
+		}
+		this.#endLocally();
+	}
+
+	#endLocally() {
 		this.#closePeer();
 		this.localStream?.getTracks().forEach((t) => t.stop());
 		this.localStream = null;
@@ -153,9 +162,9 @@ export class CallSession {
 	async #handle(signal: CallSignal | null) {
 		if (!signal) return;
 		if (signal.kind === 'hangup') {
-			this.remoteStream = null;
-			this.#closePeer();
-			if (this.localStream) this.status = 'waiting';
+			// Ending the call ends it on both sides: the camera turns off here too.
+			this.#endLocally();
+			this.endedByPartner = true;
 			return;
 		}
 		const me = this.#room.me?.id;

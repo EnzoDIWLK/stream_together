@@ -56,4 +56,12 @@ test('the video call reaches the partner (fake camera)', async ({ browser, brows
 			{ timeout: 20_000 }
 		)
 		.toBeGreaterThan(0);
+
+	// Lin joins with her camera, then Enzo hangs up: the call ends on both sides.
+	await lin.getByRole('button', { name: 'Start video call' }).click();
+	await expect(lin.getByRole('button', { name: 'End call' })).toBeVisible();
+	await enzo.getByRole('button', { name: 'End call' }).click();
+	await expect(lin.getByText('Enzo ended the call')).toBeVisible();
+	await expect(lin.getByRole('button', { name: 'Start video call' })).toBeVisible();
+	await expect(lin.locator('figure video')).toHaveCount(0);
 });

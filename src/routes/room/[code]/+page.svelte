@@ -30,6 +30,30 @@
 	let duration = $state<number | null>(null);
 	let position = $state(0);
 	let copied = $state(false);
+	let player = $state<HTMLElement | null>(null);
+	let fullscreen = $state(false);
+
+	/** Full screen for the whole player (film, faces and controls); iPhone falls back to the video alone. */
+	async function toggleFullscreen() {
+		if (document.fullscreenElement) {
+			await document.exitFullscreen();
+			return;
+		}
+		if (player && document.fullscreenEnabled) {
+			await player.requestFullscreen().catch(() => undefined);
+			return;
+		}
+		// iPhone Safari has no element full screen, only the video's own (older, prefixed) one.
+		const legacy = video as unknown as { webkitEnterFullscreen?: () => void } | null;
+		legacy?.webkitEnterFullscreen?.();
+	}
+
+	$effect(() => {
+		const update = () =>
+			(fullscreen = document.fullscreenElement !== null && document.fullscreenElement === player);
+		document.addEventListener('fullscreenchange', update);
+		return () => document.removeEventListener('fullscreenchange', update);
+	});
 
 	function readName(): string {
 		try {
@@ -169,15 +193,17 @@
 				? m.call_waiting()
 				: call.status === 'failed'
 					? m.call_failed()
-					: call.status === 'denied'
-						? {
-								blocked: m.call_denied(),
-								'not-found': m.call_not_found(),
-								'in-use': m.call_in_use(),
-								insecure: m.call_insecure(),
-								other: m.call_other()
-							}[call.problem ?? 'other']
-						: null
+					: call.status === 'off' && call.endedByPartner
+						? m.call_ended({ name: session.partner?.name ?? '' })
+						: call.status === 'denied'
+							? {
+									blocked: m.call_denied(),
+									'not-found': m.call_not_found(),
+									'in-use': m.call_in_use(),
+									insecure: m.call_insecure(),
+									other: m.call_other()
+								}[call.problem ?? 'other']
+							: null
 	);
 	const statusText = $derived(
 		session.status === 'connecting'
@@ -418,8 +444,17 @@
 				</form>
 			</section>
 		{:else}
-			<section class="flex flex-col gap-3 rounded-2xl bg-band p-3 text-on-band sm:p-4">
-				<div class="relative overflow-hidden rounded-xl bg-black">
+			<section
+				bind:this={player}
+				class="flex flex-col gap-3 bg-band p-3 text-on-band sm:p-4 {fullscreen
+					? 'h-full w-full justify-center rounded-none'
+					: 'rounded-2xl'}"
+			>
+				<div
+					class="relative overflow-hidden rounded-xl bg-black {fullscreen ? 'min-h-0 flex-1' : ''}"
+					ondblclick={() => void toggleFullscreen()}
+					role="presentation"
+				>
 					<CallTiles
 						{call}
 						youLabel={m.call_you()}
@@ -437,7 +472,7 @@
 					<video
 						bind:this={video}
 						{src}
-						class="aspect-video w-full"
+						class={fullscreen ? 'h-full w-full object-contain' : 'aspect-video w-full'}
 						playsinline
 						preload="auto"
 						onloadedmetadata={() => void checkFilm()}
@@ -512,6 +547,31 @@
 						onclick={changeFilm}
 					>
 						{m.room_film_change()}
+					</button>
+					<button
+						type="button"
+						class="flex size-11 items-center justify-center rounded-full border-[1.5px] border-[var(--color-border-on-band)] text-on-band"
+						aria-label={fullscreen ? m.fullscreen_exit() : m.fullscreen_enter()}
+						aria-pressed={fullscreen}
+						onclick={() => void toggleFullscreen()}
+					>
+						<svg
+							width="18"
+							height="18"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							{#if fullscreen}
+								<path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" />
+							{:else}
+								<path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />
+							{/if}
+						</svg>
 					</button>
 				</div>
 			</section>

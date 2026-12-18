@@ -13,11 +13,18 @@
 	let { call, youLabel, partnerLabel, moveLabel, floating = true }: Props = $props();
 
 	type Corner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+	const MARGIN = 12;
+
 	let corner = $state<Corner>('top-right');
-	let drag = $state<{ x: number; y: number } | null>(null);
 	let box = $state<HTMLDivElement | null>(null);
 	let localVideo = $state<HTMLVideoElement | null>(null);
 	let remoteVideo = $state<HTMLVideoElement | null>(null);
+	/** Size of the area the tiles move in, and of the tiles themselves. */
+	let area = $state({ w: 0, h: 0 });
+	let size = $state({ w: 0, h: 0 });
+	/** While dragging: where the tiles are, following the pointer. */
+	let dragPos = $state<{ x: number; y: number } | null>(null);
+	let grab = { dx: 0, dy: 0 };
 
 	$effect(() => {
 		if (localVideo) localVideo.srcObject = call.localStream;
@@ -26,32 +33,53 @@
 		if (remoteVideo) remoteVideo.srcObject = call.remoteStream;
 	});
 
-	const position: Record<Corner, string> = {
-		'top-right': 'top-3 right-3',
-		'top-left': 'top-3 left-3',
-		'bottom-right': 'bottom-20 right-3',
-		'bottom-left': 'bottom-20 left-3'
-	};
+	// Track the film area and the tile sizes, so corners stay right when the window or
+	// full screen changes the size.
+	$effect(() => {
+		const tiles = box;
+		const parent = tiles?.parentElement;
+		if (!tiles || !parent || !floating) return;
+		const observer = new ResizeObserver(() => {
+			area = { w: parent.clientWidth, h: parent.clientHeight };
+			size = { w: tiles.offsetWidth, h: tiles.offsetHeight };
+		});
+		observer.observe(parent);
+		observer.observe(tiles);
+		return () => observer.disconnect();
+	});
+
+	function cornerPos(c: Corner) {
+		return {
+			x: c.endsWith('left') ? MARGIN : Math.max(MARGIN, area.w - size.w - MARGIN),
+			y: c.startsWith('top') ? MARGIN : Math.max(MARGIN, area.h - size.h - MARGIN)
+		};
+	}
+
+	const pos = $derived(dragPos ?? cornerPos(corner));
 
 	function down(event: PointerEvent) {
-		if (!floating) return;
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		drag = { x: event.clientX, y: event.clientY };
+		if (!floating || (event.target as HTMLElement).closest('button')) return;
+		box?.setPointerCapture(event.pointerId);
+		grab = { dx: event.clientX - pos.x, dy: event.clientY - pos.y };
+		dragPos = { ...pos };
 	}
 
 	function move(event: PointerEvent) {
-		if (drag) drag = { x: event.clientX, y: event.clientY };
+		if (!dragPos) return;
+		const clamp = (v: number, max: number) => Math.min(Math.max(0, v), Math.max(0, max));
+		dragPos = {
+			x: clamp(event.clientX - grab.dx, area.w - size.w),
+			y: clamp(event.clientY - grab.dy, area.h - size.h)
+		};
 	}
 
-	/** Drops the tiles in the corner nearest to where they were let go. */
+	/** Glides to the corner nearest to where the tiles were let go. */
 	function up() {
-		const parent = box?.parentElement?.getBoundingClientRect();
-		if (drag && parent) {
-			const left = drag.x < parent.left + parent.width / 2;
-			const top = drag.y < parent.top + parent.height / 2;
-			corner = `${top ? 'top' : 'bottom'}-${left ? 'left' : 'right'}`;
-		}
-		drag = null;
+		if (!dragPos) return;
+		const left = dragPos.x + size.w / 2 < area.w / 2;
+		const top = dragPos.y + size.h / 2 < area.h / 2;
+		corner = `${top ? 'top' : 'bottom'}-${left ? 'left' : 'right'}`;
+		dragPos = null;
 	}
 
 	const clockwise: Record<Corner, Corner> = {
@@ -63,36 +91,17 @@
 
 	/** Keyboard users move the tiles round the corners with the arrow keys. */
 	function key(event: KeyboardEvent) {
-		const next: Record<string, Record<Corner, Corner>> = {
-			ArrowLeft: {
-				'top-right': 'top-left',
-				'bottom-right': 'bottom-left',
-				'top-left': 'top-left',
-				'bottom-left': 'bottom-left'
-			},
-			ArrowRight: {
-				'top-left': 'top-right',
-				'bottom-left': 'bottom-right',
-				'top-right': 'top-right',
-				'bottom-right': 'bottom-right'
-			},
-			ArrowUp: {
-				'bottom-left': 'top-left',
-				'bottom-right': 'top-right',
-				'top-left': 'top-left',
-				'top-right': 'top-right'
-			},
-			ArrowDown: {
-				'top-left': 'bottom-left',
-				'top-right': 'bottom-right',
-				'bottom-left': 'bottom-left',
-				'bottom-right': 'bottom-right'
-			}
+		const [v, h] = corner.split('-') as ['top' | 'bottom', 'left' | 'right'];
+		const to: Partial<Record<string, Corner>> = {
+			ArrowLeft: `${v}-left`,
+			ArrowRight: `${v}-right`,
+			ArrowUp: `top-${h}`,
+			ArrowDown: `bottom-${h}`
 		};
-		const to = next[event.key]?.[corner];
-		if (to) {
+		const next = to[event.key];
+		if (next) {
 			event.preventDefault();
-			corner = to;
+			corner = next;
 		}
 	}
 </script>
@@ -102,11 +111,17 @@
 		bind:this={box}
 		role="presentation"
 		class={floating
-			? `absolute z-10 flex w-[clamp(96px,18%,180px)] touch-none flex-col gap-2 ${drag ? 'cursor-grabbing opacity-80' : 'cursor-grab'} ${position[corner]}`
+			? `absolute top-0 left-0 z-10 flex w-[clamp(96px,18%,200px)] touch-none flex-col gap-2 select-none ${
+					dragPos
+						? 'cursor-grabbing'
+						: 'cursor-grab motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out'
+				}`
 			: 'flex flex-wrap gap-3'}
+		style={floating ? `transform: translate(${pos.x}px, ${pos.y}px)` : undefined}
 		onpointerdown={down}
 		onpointermove={move}
 		onpointerup={up}
+		onpointercancel={up}
 	>
 		{#if floating}
 			<button
@@ -135,11 +150,15 @@
 		{/if}
 		{#if call.remoteStream}
 			<figure
-				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--blush-300)] {floating
+				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--blush-300)] shadow-lg {floating
 					? ''
 					: 'w-48'}"
 			>
-				<video bind:this={remoteVideo} class="aspect-[4/3] w-full object-cover" autoplay playsinline
+				<video
+					bind:this={remoteVideo}
+					class="pointer-events-none aspect-[4/3] w-full object-cover"
+					autoplay
+					playsinline
 				></video>
 				<figcaption class="absolute bottom-1 left-2 text-xs font-semibold text-white drop-shadow">
 					{partnerLabel}
@@ -148,13 +167,13 @@
 		{/if}
 		{#if call.localStream}
 			<figure
-				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--sage-400)] {floating
+				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--sage-400)] shadow-lg {floating
 					? ''
 					: 'w-48'}"
 			>
 				<video
 					bind:this={localVideo}
-					class="aspect-[4/3] w-full -scale-x-100 object-cover"
+					class="pointer-events-none aspect-[4/3] w-full -scale-x-100 object-cover"
 					autoplay
 					playsinline
 					muted

@@ -65,5 +65,8 @@
 	"call_not_found": "No camera or microphone was found. Plug one in, or check it's turned on, then try again.",
 	"call_in_use": "Your camera is being used by another app or window, or Windows is blocking it. Close the other app, or check Windows Settings › Privacy › Camera, then try again.",
 	"call_insecure": "The camera only works on a secure address: open the site at http://localhost:5173 (on this computer) or over HTTPS.",
-	"call_other": "The camera couldn't start. Reload the page and try again."
+	"call_other": "The camera couldn't start. Reload the page and try again.",
+	"fullscreen_enter": "Full screen",
+	"fullscreen_exit": "Exit full screen",
+	"call_ended": "{name} ended the call"
 }
