@@ -40,6 +40,29 @@ const MIGRATIONS: string[] = [
 		expires_at INTEGER NOT NULL,
 		used_at INTEGER
 	);
+	`,
+	`
+	CREATE TABLE plans (
+		id TEXT PRIMARY KEY,
+		couple_id TEXT NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+		kind TEXT NOT NULL CHECK (kind IN ('visit', 'call', 'date', 'other')),
+		title TEXT NOT NULL,
+		starts_at INTEGER NOT NULL,
+		created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX plans_couple_start ON plans(couple_id, starts_at);
+	CREATE TABLE watchlist (
+		id TEXT PRIMARY KEY,
+		couple_id TEXT NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		added_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+		added_at INTEGER NOT NULL,
+		watched_at INTEGER
+	);
+	CREATE INDEX watchlist_couple ON watchlist(couple_id, added_at);
+	ALTER TABLE users ADD COLUMN free_from REAL NOT NULL DEFAULT 9;
+	ALTER TABLE users ADD COLUMN free_to REAL NOT NULL DEFAULT 23;
 	`
 ];
 

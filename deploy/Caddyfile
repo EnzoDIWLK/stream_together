@@ -1,5 +1,7 @@
 {$DOMAIN} {
-	encode zstd gzip
+	# Compress everything except the live-update stream of "Your space", which must flush at once.
+	@compressible not path /space/events */space/events
+	encode @compressible zstd gzip
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"

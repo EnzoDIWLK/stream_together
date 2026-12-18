@@ -90,7 +90,7 @@ export async function signIn(db: Db, email: string, password: string): Promise<s
 const DUMMY_HASH =
 	'scrypt$32768$8$1$c2FsdHNhbHRzYWx0c2FsdA==$yWb2m9q3x8Q0d1Yk5uJ2lQ6Q7n0bHc0q2x1u7mQ3x9Y=';
 
-interface Member {
+export interface Member {
 	id: string;
 	name: string;
 	timeZone: string;
@@ -197,7 +197,7 @@ export function acceptInvite(
 	userId: string,
 	code: string,
 	now = Date.now()
-): { ok: true } | { ok: false; problem: InviteProblem } {
+): { ok: true; spaceId: string } | { ok: false; problem: InviteProblem } {
 	return transaction(db, () => {
 		const invite = readInvite(db, code, now);
 		if (!invite.ok) return invite;
@@ -211,6 +211,6 @@ export function acceptInvite(
 			now
 		);
 		db.prepare('UPDATE invites SET used_at = ? WHERE code_hash = ?').run(now, hashToken(code));
-		return { ok: true };
+		return { ok: true, spaceId: invite.coupleId };
 	});
 }
