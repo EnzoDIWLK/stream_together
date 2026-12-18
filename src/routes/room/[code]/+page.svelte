@@ -1,0 +1,282 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { page } from '$app/state';
+	import { m } from '#lib/paraglide/messages.js';
+	import { RoomSession, realtimeUrl } from '#lib/sync/room-session.svelte.js';
+	import { expectedPosition, sameFilm } from '#lib/sync/playback.js';
+	import { formatPosition } from '#lib/time/format.js';
+
+	const code = $derived(page.params.code ?? '');
+	const session = new RoomSession();
+
+	let name = $state(readName());
+	let joined = $state(false);
+	let src = $state<string | null>(null);
+	let objectUrl: string | null = null;
+	let linkInput = $state('');
+	let video = $state<HTMLVideoElement | null>(null);
+	let duration = $state<number | null>(null);
+	let position = $state(0);
+	let copied = $state(false);
+
+	function readName(): string {
+		try {
+			return localStorage.getItem('lamplight:name') ?? '';
+		} catch {
+			return '';
+		}
+	}
+
+	function enter(event: SubmitEvent) {
+		event.preventDefault();
+		try {
+			localStorage.setItem('lamplight:name', name.trim());
+		} catch {
+			// Private browsing: the name just isn't remembered.
+		}
+		session.connect(realtimeUrl(location), code, name.trim() || 'Guest');
+		joined = true;
+	}
+
+	function pickFile(event: Event) {
+		const file = (event.currentTarget as HTMLInputElement).files?.[0];
+		if (!file) return;
+		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		objectUrl = URL.createObjectURL(file);
+		src = objectUrl;
+	}
+
+	function useLink(event: SubmitEvent) {
+		event.preventDefault();
+		if (linkInput.trim()) src = linkInput.trim();
+	}
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(location.href);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copied = false;
+		}
+	}
+
+	$effect(() => {
+		session.attach(video);
+		return () => session.attach(null);
+	});
+
+	// Keeps the seek bar moving without touching the video itself.
+	$effect(() => {
+		const id = setInterval(() => {
+			if (video) position = video.currentTime;
+			else if (session.anchor) position = expectedPosition(session.anchor, session.sharedNow());
+		}, 250);
+		return () => clearInterval(id);
+	});
+
+	onDestroy(() => {
+		session.disconnect();
+		if (objectUrl) URL.revokeObjectURL(objectUrl);
+	});
+
+	const playing = $derived(session.anchor?.playing ?? false);
+	const filmCheck = $derived(sameFilm(duration, session.partnerMedia?.duration));
+	const statusText = $derived(
+		session.status === 'connecting'
+			? m.status_connecting()
+			: session.status === 'reconnecting'
+				? m.status_reconnecting()
+				: session.status === 'full'
+					? m.status_full()
+					: null
+	);
+</script>
+
+<svelte:head>
+	<title>{m.room_title()}: {code}</title>
+</svelte:head>
+
+<main class="mx-auto flex max-w-6xl flex-col gap-8 px-5 pt-4 pb-24 sm:px-10">
+	<div class="flex flex-wrap items-end justify-between gap-4">
+		<div class="flex flex-col gap-1">
+			<h1 class="font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal">
+				{m.room_title()}
+			</h1>
+			<p class="text-sm text-ink-3">{code}</p>
+		</div>
+		<button
+			type="button"
+			class="rounded-full border-[1.5px] border-line-strong px-5 py-2.5 font-semibold"
+			onclick={copyLink}
+			aria-live="polite"
+		>
+			{copied ? m.room_copied() : m.room_copy_link()}
+		</button>
+	</div>
+
+	{#if !joined}
+		<form
+			class="flex max-w-xl flex-col gap-2 rounded-2xl border border-line bg-surface p-6"
+			onsubmit={enter}
+		>
+			<label for="name" class="text-sm font-semibold">{m.room_name_label()}</label>
+			<div class="flex flex-wrap gap-3">
+				<input
+					id="name"
+					class="min-w-0 flex-[1_1_220px] rounded-xl border border-line bg-page px-4 py-3"
+					bind:value={name}
+					maxlength="32"
+					autocomplete="given-name"
+					required
+				/>
+				<button
+					type="submit"
+					class="rounded-full bg-inverse px-6 py-3 font-semibold text-on-inverse"
+				>
+					{m.room_enter()}
+				</button>
+			</div>
+		</form>
+	{:else}
+		<div class="flex flex-wrap gap-3 text-sm" aria-live="polite">
+			{#if statusText}
+				<span class="rounded-full bg-tint px-4 py-2">{statusText}</span>
+			{:else}
+				<span class="rounded-full bg-surface px-4 py-2 ring-1 ring-line">
+					{session.partner ? m.partner_here({ name: session.partner.name }) : m.partner_waiting()}
+				</span>
+				{#if session.partner && duration && !session.partnerMedia?.ready}
+					<span class="rounded-full bg-surface px-4 py-2 ring-1 ring-line">
+						{m.film_partner_missing({ name: session.partner.name })}
+					</span>
+				{/if}
+				{#if filmCheck === true}
+					<span class="rounded-full bg-surface px-4 py-2 text-ink-success ring-1 ring-line">
+						{m.film_match()}
+					</span>
+				{:else if filmCheck === false}
+					<span class="rounded-full bg-tint px-4 py-2 text-ink-error">{m.film_mismatch()}</span>
+				{/if}
+				{#if session.clock}
+					<span class="px-2 py-2 text-ink-3">
+						{m.network_delay({ ms: Math.round(session.clock.rtt) })}
+					</span>
+				{/if}
+			{/if}
+		</div>
+
+		{#if !src}
+			<section
+				class="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
+				aria-labelledby="film-title"
+			>
+				<h2 id="film-title" class="font-display text-2xl font-normal">{m.room_film_title()}</h2>
+				<p class="text-ink-2">{m.room_film_hint()}</p>
+				<label class="flex flex-col gap-2 text-sm font-semibold">
+					{m.room_film_file()}
+					<input type="file" accept="video/*" class="text-base font-normal" onchange={pickFile} />
+				</label>
+				<form class="flex flex-col gap-2" onsubmit={useLink}>
+					<label for="film-url" class="text-sm font-semibold">{m.room_film_url()}</label>
+					<div class="flex flex-wrap gap-3">
+						<input
+							id="film-url"
+							type="url"
+							class="min-w-0 flex-[1_1_240px] rounded-xl border border-line bg-page px-4 py-3"
+							bind:value={linkInput}
+							placeholder="https://"
+						/>
+						<button
+							type="submit"
+							class="rounded-full border-[1.5px] border-line-strong px-5 py-3 font-semibold"
+						>
+							{m.room_film_use_url()}
+						</button>
+					</div>
+				</form>
+			</section>
+		{:else}
+			<section class="flex flex-col gap-3 rounded-2xl bg-band p-3 text-on-band sm:p-4">
+				<div class="relative overflow-hidden rounded-xl bg-black">
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video
+						bind:this={video}
+						{src}
+						class="aspect-video w-full"
+						playsinline
+						preload="auto"
+						onloadedmetadata={() => {
+							duration = video?.duration ?? null;
+							session.setMedia(duration, true);
+						}}
+					></video>
+					{#if session.needsTap}
+						<button
+							type="button"
+							class="absolute inset-0 flex items-center justify-center bg-black/60 px-6 text-center text-lg font-semibold"
+							onclick={() => session.resume()}
+						>
+							{m.tap_to_start()}
+						</button>
+					{/if}
+				</div>
+				<div
+					class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-band-raised px-4 py-3"
+				>
+					<button
+						type="button"
+						class="flex size-11 items-center justify-center rounded-full bg-[var(--color-text-on-band)] text-[var(--color-bg-band)]"
+						aria-label={playing ? m.pause() : m.play()}
+						onclick={() => session.toggle()}
+						disabled={session.status !== 'connected'}
+					>
+						{#if playing}
+							<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+								<rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor" /><rect
+									x="9.5"
+									y="2"
+									width="3.5"
+									height="12"
+									rx="1"
+									fill="currentColor"
+								/>
+							</svg>
+						{:else}
+							<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+								<path d="M4 2.5v11l9.5-5.5z" fill="currentColor" />
+							</svg>
+						{/if}
+					</button>
+					<input
+						type="range"
+						class="min-w-0 flex-[1_1_160px] accent-[var(--color-bg-accent)]"
+						aria-label={m.seek_label()}
+						min="0"
+						max={duration ?? 0}
+						step="1"
+						value={position}
+						onchange={(e) => session.seek(Number(e.currentTarget.value))}
+						disabled={!duration || session.status !== 'connected'}
+					/>
+					<span class="text-sm text-on-band-muted tabular-nums">
+						{formatPosition(position)} / {formatPosition(duration ?? 0)}
+					</span>
+					<span class="flex items-center gap-2 text-sm text-on-band-muted">
+						<span
+							class="size-2 rounded-full {session.sync === 'in-sync'
+								? 'bg-[var(--sage-400)]'
+								: 'bg-accent'}"
+							aria-hidden="true"
+						></span>
+						{session.sync === 'in-sync'
+							? m.sync_in()
+							: session.sync === 'catching-up'
+								? m.sync_catching()
+								: m.sync_waiting()}
+					</span>
+				</div>
+			</section>
+		{/if}
+	{/if}
+</main>

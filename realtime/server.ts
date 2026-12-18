@@ -1,0 +1,261 @@
+/**
+ * Lamplight realtime service.
+ *
+ * A small WebSocket relay for one movie room per couple (two people at most):
+ * - answers clock pings so both browsers agree on a shared clock,
+ * - keeps the room's playback "anchor" (where the film was, and at what shared time),
+ *   so a reconnecting partner lands at the right spot,
+ * - relays media details (file length, ready state) and, later, video-call signalling.
+ *
+ * It never sees the film itself. Run with: node --experimental-strip-types realtime/server.ts
+ */
+import { createServer, type Server } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { WebSocketServer, type WebSocket } from 'ws';
+
+export const MAX_PEERS = 2;
+
+/** Where the film is at a given shared-clock time. Both sides derive their position from it. */
+export interface Anchor {
+	playing: boolean;
+	/** Position in the film, in seconds, at `at`. */
+	pos: number;
+	/** Shared-clock time in ms (server clock) when this anchor takes effect. */
+	at: number;
+	/** Peer id of whoever pressed the button. */
+	by: string;
+}
+
+export interface MediaInfo {
+	/** Film length in seconds, used to check both people opened the same film. */
+	duration: number | null;
+	ready: boolean;
+}
+
+export interface Peer {
+	id: string;
+	name: string;
+}
+
+export type ClientMessage =
+	| { t: 'join'; room: string; name: string }
+	| { t: 'ping'; id: number; c: number }
+	| { t: 'control'; action: 'play' | 'pause' | 'seek'; pos: number; at: number }
+	| { t: 'media'; duration: number | null; ready: boolean }
+	| { t: 'signal'; data: unknown };
+
+export type ServerMessage =
+	| {
+			t: 'welcome';
+			you: Peer;
+			peers: Peer[];
+			anchor: Anchor | null;
+			media: Record<string, MediaInfo>;
+	  }
+	| { t: 'pong'; id: number; c: number; s: number }
+	| { t: 'peer-joined'; peer: Peer }
+	| { t: 'peer-left'; id: string }
+	| { t: 'control'; anchor: Anchor }
+	| { t: 'media'; id: string; media: MediaInfo }
+	| { t: 'signal'; from: string; data: unknown }
+	| { t: 'error'; code: 'room-full' | 'bad-message' | 'not-joined' };
+
+interface Room {
+	peers: Map<WebSocket, Peer>;
+	anchor: Anchor | null;
+	media: Map<string, MediaInfo>;
+}
+
+const ROOM_CODE = /^[a-z0-9-]{4,40}$/;
+/** A scheduled action may not be further than this from the server clock. */
+const MAX_SCHEDULE_SKEW_MS = 30_000;
+
+function send(ws: WebSocket, msg: ServerMessage) {
+	if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function isFiniteNumber(v: unknown): v is number {
+	return typeof v === 'number' && Number.isFinite(v);
+}
+
+/** Validates an incoming message. Returns null for anything malformed. */
+export function parseClientMessage(raw: string): ClientMessage | null {
+	let m: unknown;
+	try {
+		m = JSON.parse(raw);
+	} catch {
+		return null;
+	}
+	if (typeof m !== 'object' || m === null) return null;
+	const o = m as Record<string, unknown>;
+	switch (o.t) {
+		case 'join':
+			return typeof o.room === 'string' && ROOM_CODE.test(o.room) && typeof o.name === 'string'
+				? { t: 'join', room: o.room, name: o.name.trim().slice(0, 32) || 'Guest' }
+				: null;
+		case 'ping':
+			return isFiniteNumber(o.id) && isFiniteNumber(o.c) ? { t: 'ping', id: o.id, c: o.c } : null;
+		case 'control':
+			return (o.action === 'play' || o.action === 'pause' || o.action === 'seek') &&
+				isFiniteNumber(o.pos) &&
+				o.pos >= 0 &&
+				isFiniteNumber(o.at)
+				? { t: 'control', action: o.action, pos: o.pos, at: o.at }
+				: null;
+		case 'media':
+			return (o.duration === null || (isFiniteNumber(o.duration) && o.duration >= 0)) &&
+				typeof o.ready === 'boolean'
+				? { t: 'media', duration: o.duration, ready: o.ready }
+				: null;
+		case 'signal':
+			return 'data' in o ? { t: 'signal', data: o.data } : null;
+		default:
+			return null;
+	}
+}
+
+export interface RealtimeServer {
+	port: number;
+	close: () => Promise<void>;
+}
+
+export function startRealtimeServer(
+	port = 0,
+	now: () => number = Date.now
+): Promise<RealtimeServer> {
+	const rooms = new Map<string, Room>();
+	const http: Server = createServer((req, res) => {
+		if (req.url === '/health') {
+			res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+			return;
+		}
+		res.writeHead(404).end();
+	});
+	const wss = new WebSocketServer({ server: http, maxPayload: 16 * 1024 });
+	const roomOf = new Map<WebSocket, string>();
+	const alive = new WeakMap<WebSocket, boolean>();
+
+	const broadcast = (room: Room, msg: ServerMessage, except?: WebSocket) => {
+		for (const ws of room.peers.keys()) if (ws !== except) send(ws, msg);
+	};
+
+	wss.on('connection', (ws) => {
+		alive.set(ws, true);
+		ws.on('pong', () => alive.set(ws, true));
+
+		ws.on('message', (data) => {
+			const bytes = Array.isArray(data)
+				? Buffer.concat(data)
+				: data instanceof ArrayBuffer
+					? Buffer.from(data)
+					: data;
+			const text = bytes.toString('utf8');
+			const msg = parseClientMessage(text);
+			if (!msg) return send(ws, { t: 'error', code: 'bad-message' });
+
+			if (msg.t === 'ping') return send(ws, { t: 'pong', id: msg.id, c: msg.c, s: now() });
+
+			if (msg.t === 'join') {
+				if (roomOf.has(ws)) return;
+				const room: Room = rooms.get(msg.room) ?? {
+					peers: new Map<WebSocket, Peer>(),
+					anchor: null,
+					media: new Map<string, MediaInfo>()
+				};
+				if (room.peers.size >= MAX_PEERS) return send(ws, { t: 'error', code: 'room-full' });
+				const peer: Peer = { id: randomUUID(), name: msg.name };
+				const others = [...room.peers.values()];
+				room.peers.set(ws, peer);
+				rooms.set(msg.room, room);
+				roomOf.set(ws, msg.room);
+				send(ws, {
+					t: 'welcome',
+					you: peer,
+					peers: others,
+					anchor: room.anchor,
+					media: Object.fromEntries(room.media)
+				});
+				broadcast(room, { t: 'peer-joined', peer }, ws);
+				return;
+			}
+
+			const roomCode = roomOf.get(ws);
+			const room = roomCode ? rooms.get(roomCode) : undefined;
+			const peer = room?.peers.get(ws);
+			if (!room || !peer) return send(ws, { t: 'error', code: 'not-joined' });
+
+			if (msg.t === 'control') {
+				if (Math.abs(msg.at - now()) > MAX_SCHEDULE_SKEW_MS)
+					return send(ws, { t: 'error', code: 'bad-message' });
+				const playing =
+					msg.action === 'play'
+						? true
+						: msg.action === 'pause'
+							? false
+							: (room.anchor?.playing ?? false);
+				room.anchor = { playing, pos: msg.pos, at: msg.at, by: peer.id };
+				// Everyone, sender included, applies the same anchor at the same shared time.
+				broadcast(room, { t: 'control', anchor: room.anchor });
+				return;
+			}
+			if (msg.t === 'media') {
+				const media = { duration: msg.duration, ready: msg.ready };
+				room.media.set(peer.id, media);
+				broadcast(room, { t: 'media', id: peer.id, media }, ws);
+				return;
+			}
+			if (msg.t === 'signal') {
+				broadcast(room, { t: 'signal', from: peer.id, data: msg.data }, ws);
+			}
+		});
+
+		ws.on('close', () => {
+			const roomCode = roomOf.get(ws);
+			roomOf.delete(ws);
+			const room = roomCode ? rooms.get(roomCode) : undefined;
+			const peer = room?.peers.get(ws);
+			if (!room || !peer || !roomCode) return;
+			room.peers.delete(ws);
+			room.media.delete(peer.id);
+			broadcast(room, { t: 'peer-left', id: peer.id });
+			// Keep the anchor while one person is still there; forget the room when it empties.
+			if (room.peers.size === 0) rooms.delete(roomCode);
+		});
+	});
+
+	// Drop connections that stopped answering (a phone asleep, a network change).
+	const heartbeat = setInterval(() => {
+		for (const ws of wss.clients) {
+			if (!alive.get(ws)) {
+				ws.terminate();
+				continue;
+			}
+			alive.set(ws, false);
+			ws.ping();
+		}
+	}, 15_000);
+
+	return new Promise((resolve) => {
+		http.listen(port, () => {
+			const address = http.address();
+			resolve({
+				port: typeof address === 'object' && address ? address.port : port,
+				close: () =>
+					new Promise<void>((done) => {
+						clearInterval(heartbeat);
+						for (const ws of wss.clients) ws.terminate();
+						wss.close(() => http.close(() => done()));
+					})
+			});
+		});
+	});
+}
+
+// Started directly (not imported by a test): listen on PORT, default 8787.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	const port = Number(process.env.PORT ?? 8787);
+	void startRealtimeServer(port).then((s) =>
+		console.log(`Lamplight realtime listening on :${s.port}`)
+	);
+}

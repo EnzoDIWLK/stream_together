@@ -1,0 +1,270 @@
+import type {
+	Anchor,
+	ClientMessage,
+	MediaInfo,
+	Peer,
+	ServerMessage
+} from '../../../realtime/server';
+import { estimateClock, leadTime, type ClockEstimate, type ClockSample } from './clock';
+import { driftCorrection, expectedPosition, IN_SYNC_SECONDS, SEEK_SECONDS } from './playback';
+
+export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed';
+export type SyncState = 'waiting' | 'in-sync' | 'catching-up';
+
+const FIRST_PINGS = 8;
+const PING_EVERY_MS = 10_000;
+const DRIFT_CHECK_MS = 1_000;
+
+/**
+ * One person's connection to a movie room. It keeps a shared clock with the realtime server,
+ * sends play/pause/seek as actions scheduled on that clock, and keeps the local <video> on
+ * the room's anchor, correcting drift as the film plays.
+ */
+export class RoomSession {
+	status = $state<RoomStatus>('idle');
+	me = $state<Peer | null>(null);
+	partner = $state<Peer | null>(null);
+	partnerMedia = $state<MediaInfo | null>(null);
+	anchor = $state<Anchor | null>(null);
+	clock = $state<ClockEstimate | null>(null);
+	sync = $state<SyncState>('waiting');
+	/** The browser blocked playback until the person taps the page. */
+	needsTap = $state(false);
+
+	#ws: WebSocket | null = null;
+	#url = '';
+	#room = '';
+	#name = '';
+	#video: HTMLVideoElement | null = null;
+	#samples: ClockSample[] = [];
+	#pingId = 0;
+	// Bookkeeping for clock pings, not UI state, so a plain Map is right here.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	#pending = new Map<number, number>();
+	#timers: ReturnType<typeof setTimeout>[] = [];
+	#pingTimer: ReturnType<typeof setInterval> | undefined;
+	#driftTimer: ReturnType<typeof setInterval> | undefined;
+	#applyTimer: ReturnType<typeof setTimeout> | undefined;
+	#retry = 0;
+	#closedByUser = false;
+
+	/** Shared (server) clock time in ms. */
+	sharedNow(): number {
+		return Date.now() + (this.clock?.offset ?? 0);
+	}
+
+	connect(url: string, room: string, name: string) {
+		this.#url = url;
+		this.#room = room;
+		this.#name = name;
+		this.#closedByUser = false;
+		this.#open();
+	}
+
+	disconnect() {
+		this.#closedByUser = true;
+		this.#stopTimers();
+		this.#ws?.close();
+		this.#ws = null;
+		this.status = 'closed';
+	}
+
+	/** Gives the session the page's <video>. Call again with null when it goes away. */
+	attach(video: HTMLVideoElement | null) {
+		this.#video = video;
+		if (video) this.#applyAnchor();
+	}
+
+	/** Reports this side's film length and whether it is loaded. */
+	setMedia(duration: number | null, ready: boolean) {
+		this.#send({ t: 'media', duration, ready });
+		if (ready) this.#applyAnchor();
+	}
+
+	play() {
+		this.#control('play', this.#positionAt(this.#scheduledAt()));
+	}
+
+	pause() {
+		this.#control('pause', this.#positionAt(this.#scheduledAt()));
+	}
+
+	toggle() {
+		if (this.anchor?.playing) this.pause();
+		else this.play();
+	}
+
+	seek(pos: number) {
+		this.#control('seek', Math.max(0, pos));
+	}
+
+	/** Called from a tap after the browser refused to start the video by itself. */
+	resume() {
+		this.needsTap = false;
+		this.#applyAnchor();
+	}
+
+	// ----- internals -----
+
+	#open() {
+		this.status = this.#retry > 0 ? 'reconnecting' : 'connecting';
+		const ws = new WebSocket(this.#url);
+		this.#ws = ws;
+		ws.addEventListener('open', () => {
+			this.#retry = 0;
+			this.#send({ t: 'join', room: this.#room, name: this.#name });
+			for (let i = 0; i < FIRST_PINGS; i++)
+				this.#timers.push(setTimeout(() => this.#ping(), i * 120));
+			this.#pingTimer = setInterval(() => this.#ping(), PING_EVERY_MS);
+			this.#driftTimer = setInterval(() => this.#checkDrift(), DRIFT_CHECK_MS);
+		});
+		ws.addEventListener('message', (e) => {
+			try {
+				this.#handle(JSON.parse(String(e.data)) as ServerMessage);
+			} catch {
+				// Ignore anything that isn't valid JSON from the server.
+			}
+		});
+		ws.addEventListener('close', () => {
+			this.#stopTimers();
+			if (this.#closedByUser || this.status === 'full') return;
+			this.partner = null;
+			this.#retry++;
+			this.status = 'reconnecting';
+			this.#timers.push(setTimeout(() => this.#open(), Math.min(10_000, 1_000 * 2 ** this.#retry)));
+		});
+	}
+
+	#handle(msg: ServerMessage) {
+		switch (msg.t) {
+			case 'welcome':
+				this.status = 'connected';
+				this.me = msg.you;
+				this.partner = msg.peers[0] ?? null;
+				this.partnerMedia = this.partner ? (msg.media[this.partner.id] ?? null) : null;
+				if (msg.anchor) this.#setAnchor(msg.anchor);
+				break;
+			case 'pong': {
+				const sent = this.#pending.get(msg.id);
+				this.#pending.delete(msg.id);
+				if (sent === undefined) break;
+				this.#samples = [...this.#samples, { sent, server: msg.s, received: Date.now() }].slice(
+					-12
+				);
+				this.clock = estimateClock(this.#samples);
+				break;
+			}
+			case 'peer-joined':
+				this.partner = msg.peer;
+				this.partnerMedia = null;
+				break;
+			case 'peer-left':
+				if (this.partner?.id === msg.id) {
+					this.partner = null;
+					this.partnerMedia = null;
+				}
+				break;
+			case 'control':
+				this.#setAnchor(msg.anchor);
+				break;
+			case 'media':
+				if (this.partner?.id === msg.id) this.partnerMedia = msg.media;
+				break;
+			case 'error':
+				if (msg.code === 'room-full') {
+					this.status = 'full';
+					this.#ws?.close();
+				}
+				break;
+			case 'signal':
+				break;
+		}
+	}
+
+	#send(msg: ClientMessage) {
+		if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify(msg));
+	}
+
+	#ping() {
+		const id = ++this.#pingId;
+		this.#pending.set(id, Date.now());
+		this.#send({ t: 'ping', id, c: Date.now() });
+	}
+
+	#scheduledAt(): number {
+		return this.sharedNow() + leadTime(this.clock?.rtt ?? 300);
+	}
+
+	/** Where the film will be at shared time `at`, according to the room. */
+	#positionAt(at: number): number {
+		if (this.anchor) return expectedPosition(this.anchor, at, this.#video?.duration);
+		return this.#video?.currentTime ?? 0;
+	}
+
+	#control(action: 'play' | 'pause' | 'seek', pos: number) {
+		this.#send({ t: 'control', action, pos, at: this.#scheduledAt() });
+	}
+
+	#setAnchor(anchor: Anchor) {
+		this.anchor = anchor;
+		clearTimeout(this.#applyTimer);
+		const wait = anchor.at - this.sharedNow();
+		this.#applyTimer = setTimeout(() => this.#applyAnchor(), Math.max(0, wait));
+	}
+
+	#applyAnchor() {
+		const video = this.#video;
+		const anchor = this.anchor;
+		if (!video || !anchor || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
+		const target = expectedPosition(anchor, this.sharedNow(), video.duration);
+		if (Math.abs(video.currentTime - target) > IN_SYNC_SECONDS) video.currentTime = target;
+		video.playbackRate = 1;
+		if (anchor.playing) {
+			video.play().catch(() => {
+				this.needsTap = true;
+			});
+		} else {
+			video.pause();
+		}
+		this.sync = 'in-sync';
+	}
+
+	#checkDrift() {
+		const video = this.#video;
+		const anchor = this.anchor;
+		if (!video || !anchor) {
+			this.sync = 'waiting';
+			return;
+		}
+		if (!anchor.playing || this.sharedNow() < anchor.at || video.paused || video.seeking) return;
+		const expected = expectedPosition(anchor, this.sharedNow(), video.duration);
+		const correction = driftCorrection(video.currentTime, expected);
+		if (correction.kind === 'seek') {
+			video.currentTime = correction.to;
+			video.playbackRate = 1;
+			this.sync = 'catching-up';
+		} else if (correction.kind === 'rate') {
+			video.playbackRate = correction.rate;
+			this.sync =
+				Math.abs(video.currentTime - expected) > SEEK_SECONDS / 2 ? 'catching-up' : 'in-sync';
+		} else {
+			video.playbackRate = 1;
+			this.sync = 'in-sync';
+		}
+	}
+
+	#stopTimers() {
+		this.#timers.splice(0).forEach(clearTimeout);
+		clearInterval(this.#pingTimer);
+		clearInterval(this.#driftTimer);
+		clearTimeout(this.#applyTimer);
+	}
+}
+
+/** WebSocket address of the realtime service: VITE_REALTIME_URL, else :8787 in dev, else /rt. */
+export function realtimeUrl(location: Location): string {
+	const configured = import.meta.env.VITE_REALTIME_URL as string | undefined;
+	if (configured) return configured;
+	const ws = location.protocol === 'https:' ? 'wss:' : 'ws:';
+	return import.meta.env.DEV ? `${ws}//${location.hostname}:8787` : `${ws}//${location.host}/rt`;
+}
