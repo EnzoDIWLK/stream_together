@@ -1,7 +1,7 @@
 # Launch checklist
 
 Stage 6 of the brief: what has been checked, what is still open, and the steps to go live.
-Last review: 19 December 2026, on `feature/settings` plus the review fixes.
+Last review: 19 December 2026, on `feature/figma-ui`.
 
 ## Checked
 
@@ -31,7 +31,10 @@ Last review: 19 December 2026, on `feature/settings` plus the review fixes.
 - [x] Keyboard: "Skip to content" is the first stop; every control is reachable and has a
       visible focus ring; the camera tiles can be moved with the keyboard.
 - [x] Reduced motion is respected; the page language (`lang`) follows the chosen language.
-- [x] Phone widths (390 px): every page checked, nothing overflows, the call fits.
+- [x] Phone widths (390 px): every page checked, nothing overflows, the call fits; the header
+      folds into a Menu button.
+- [x] Colours, type styles, radii and components follow the Figma file (tokens, Button, Text
+      field, Window, Plan row); Landing and Home match their Figma frames.
 
 ### Security and privacy
 
@@ -45,25 +48,27 @@ Last review: 19 December 2026, on `feature/settings` plus the review fixes.
 - [x] No third-party services at run time: fonts are self-hosted, no Google STUN, QR codes are
       drawn on the server. Films never leave your devices.
 - [x] The data export contains no password hash or internal IDs.
+- [x] Content-Security-Policy on every page: scripts only from the site (nonce for SvelteKit's
+      own), no plugins, no framing; checked with a film from a file and a video call.
+- [x] Privacy page (`/privacy`): what is kept, what never is, where, why, and how to delete it;
+      contact address from `CONTACT_EMAIL`.
 
 ## Still open
 
-| Item                           | Why it matters                                                      | Suggested fix                                                                              |
-| ------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Forgot password, change email  | Without email, a forgotten password can't be recovered.             | Add an email provider (for example Postmark or Amazon SES) and a reset link.               |
-| Content-Security-Policy header | Extra protection if a script injection bug ever slips in.           | Turn on SvelteKit's `csp` option and test the room (blob videos, WebRTC).                  |
-| Safari and iPhone              | The automated call tests use Chrome's fake camera only.             | Test a real call on an iPhone and on Safari for Mac before launch.                         |
-| Real China ↔ France test       | The connection quality is the whole point.                          | After deploying, watch a film together and check the delay shown in the room.              |
-| Automatic backups              | The database is one file; losing the server loses everything.       | Run the backup command from `deploy/README.md` daily with cron and copy it off the server. |
-| Privacy page                   | Users in the EU (GDPR) and China (PIPL) should know what is stored. | Short page: what is kept (account, plans, watch list), where, and how to delete it.        |
-| Several web servers            | Live updates and rate limits live in one process's memory.          | Fine for one server; with more, move them to Redis or the database.                        |
+| Item                          | Why it matters                                                | Suggested fix                                                                              |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Forgot password, change email | Without email, a forgotten password can't be recovered.       | Add an email provider (for example Postmark or Amazon SES) and a reset link.               |
+| Safari and iPhone             | The automated call tests use Chrome's fake camera only.       | Test a real call on an iPhone and on Safari for Mac before launch.                         |
+| Real China ↔ France test      | The connection quality is the whole point.                    | After deploying, watch a film together and check the delay shown in the room.              |
+| Automatic backups             | The database is one file; losing the server loses everything. | Run the backup command from `deploy/README.md` daily with cron and copy it off the server. |
+| Several web servers           | Live updates and rate limits live in one process's memory.    | Fine for one server; with more, move them to Redis or the database.                        |
 
 ## Go-live steps
 
 1. Merge the feature branches into `main` once CI is green on each.
 2. Rent the server (Hong Kong, Tokyo or Singapore, CN2 GIA if possible) and point the domain at it.
 3. Follow `deploy/README.md`: open the firewall, fill `deploy/.env` with two new secrets
-   (`openssl rand -hex 32`), start Docker Compose.
+   (`openssl rand -hex 32`) and your `CONTACT_EMAIL`, start Docker Compose.
 4. Check `https://DOMAIN/rt/health` answers `ok` and the Trickle ICE page shows `relay` candidates.
 5. Create both accounts, link them with the invite, and watch a short film together from both
    countries: start, pause, seek, and a video call over mobile data.

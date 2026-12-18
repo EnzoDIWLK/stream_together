@@ -11,6 +11,7 @@ services:
       ORIGIN: https://${DOMAIN}
       DATABASE_PATH: /app/data/lamplight.db
       ROOM_TICKET_SECRET: ${ROOM_TICKET_SECRET}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       # Behind Caddy: read the visitor's address from X-Forwarded-For, or every visitor would
       # share Caddy's address and the sign-in limits would lock everyone out together.
       ADDRESS_HEADER: X-Forwarded-For

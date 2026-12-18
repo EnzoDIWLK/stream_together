@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	formatHour,
 	hoursAhead,
+	localHour,
 	localTime,
+	partOfDay,
+	skyFor,
 	sharedHours,
 	sharedHoursAround,
 	utcOffsetMinutes,
@@ -93,5 +96,17 @@ describe('zonedTimeToUtc', () => {
 	});
 	it('rejects unreadable values', () => {
 		expect(zonedTimeToUtc('tomorrow', 'UTC')).toBeNull();
+	});
+});
+
+describe('localHour, partOfDay and skyFor', () => {
+	it('reads the local hour and names the time of day', () => {
+		expect(localHour(winter, 'Asia/Shanghai')).toBeCloseTo(19 + 40 / 60);
+		expect(partOfDay(12.5)).toBe('lunchtime');
+		expect(partOfDay(19.6)).toBe('evening');
+		expect(partOfDay(2)).toBe('night');
+		expect(skyFor(12)).toBe('day');
+		expect(skyFor(19.6)).toBe('evening');
+		expect(skyFor(23)).toBe('night');
 	});
 });

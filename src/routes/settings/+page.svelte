@@ -68,12 +68,12 @@
 <svelte:head><title>{m.settings_title()}</title></svelte:head>
 
 <main class="mx-auto flex max-w-2xl flex-col gap-8 px-5 pt-6 pb-24 sm:px-10">
-	<h1 class="font-display text-[clamp(36px,5vw,56px)] leading-tight font-normal">
+	<h1 class="text-display-l">
 		{m.settings_title()}
 	</h1>
 
 	<form method="POST" action="?/profile" class={card} use:enhance={keep()} novalidate>
-		<h2 class="m-0 font-display text-3xl font-normal">{m.settings_profile_title()}</h2>
+		<h2 class="m-0 text-heading-m">{m.settings_profile_title()}</h2>
 		<Field
 			id="name"
 			label={m.form_name()}
@@ -137,7 +137,7 @@
 	</form>
 
 	<form method="POST" action="?/password" class={card} use:enhance novalidate>
-		<h2 class="m-0 font-display text-3xl font-normal">{m.settings_password_title()}</h2>
+		<h2 class="m-0 text-heading-m">{m.settings_password_title()}</h2>
 		<Field id="current" label={m.settings_password_current()} error={passwordError}>
 			{#snippet children({ id, describedBy, invalid })}
 				<input
@@ -181,7 +181,7 @@
 	</form>
 
 	<section class={card} aria-labelledby="data-title">
-		<h2 id="data-title" class="m-0 font-display text-3xl font-normal">{m.settings_data_title()}</h2>
+		<h2 id="data-title" class="m-0 text-heading-m">{m.settings_data_title()}</h2>
 		<p class="m-0 text-ink-2">{m.settings_data_hint()}</p>
 		<a
 			href={resolve('/settings/export')}
@@ -240,7 +240,7 @@
 		class="flex flex-col gap-5 rounded-2xl border-2 border-[var(--color-border-error)] p-6 sm:p-8"
 		novalidate
 	>
-		<h2 class="m-0 font-display text-3xl font-normal">{m.settings_delete_title()}</h2>
+		<h2 class="m-0 text-heading-m">{m.settings_delete_title()}</h2>
 		<p class="m-0 text-ink-2">
 			{data.partnerName
 				? m.settings_delete_hint_partner({ name: data.partnerName })

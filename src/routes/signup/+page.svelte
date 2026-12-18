@@ -41,10 +41,10 @@
 
 <main class="mx-auto flex max-w-xl flex-col gap-8 px-5 pt-6 pb-24 sm:px-10">
 	<div class="flex flex-col gap-3">
-		<h1 class="font-display text-[clamp(36px,5vw,52px)] leading-tight font-normal">
+		<h1 class="text-display-l">
 			{m.signup_title()}
 		</h1>
-		<p class="text-lg text-ink-2">
+		<p class="text-body-l text-ink-2">
 			{data.inviterName ? m.signup_intro_invite({ name: data.inviterName }) : m.signup_intro()}
 		</p>
 	</div>

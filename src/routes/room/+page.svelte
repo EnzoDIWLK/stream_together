@@ -7,7 +7,7 @@
 	import { guestRoomCode } from '../../../realtime/rooms.ts';
 	import { newRoomCode, parseRoomCode } from '#lib/sync/room-code.js';
 	import Field from '#lib/ui/Field.svelte';
-	import { card, input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
+	import { accentButton, card, input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -27,25 +27,22 @@
 <svelte:head><title>{m.room_title()}</title></svelte:head>
 
 <main class="mx-auto flex max-w-3xl flex-col gap-8 px-5 pt-6 pb-24 sm:px-10">
-	<h1 class="font-display text-[clamp(36px,5vw,56px)] leading-tight font-normal">
+	<h1 class="text-display-l">
 		{m.room_title()}
 	</h1>
 
 	{#if data.privateRoom}
 		<section class="flex flex-col items-start gap-3 rounded-2xl bg-band p-6 text-on-band sm:p-8">
-			<h2 class="m-0 font-display text-2xl font-normal">{m.room_private_title()}</h2>
+			<h2 class="m-0 text-heading-m">{m.room_private_title()}</h2>
 			<p class="m-0 text-on-band-muted">{m.room_private_hint()}</p>
-			<a
-				href={href(`/room/${data.privateRoom}`)}
-				class="{secondaryButton} border-[var(--color-border-on-band)] text-on-band"
-			>
+			<a href={href(`/room/${data.privateRoom}`)} class={accentButton}>
 				{m.space_room_cta()}
 			</a>
 		</section>
 	{/if}
 
 	<section class={card}>
-		<h2 class="m-0 font-display text-2xl font-normal">{m.room_guest_title()}</h2>
+		<h2 class="m-0 text-heading-m">{m.room_guest_title()}</h2>
 		<p class="m-0 text-ink-2">{m.room_guest_hint()}</p>
 		<button
 			type="button"

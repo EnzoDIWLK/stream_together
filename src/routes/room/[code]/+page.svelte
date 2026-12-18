@@ -264,7 +264,7 @@
 <main class="mx-auto flex max-w-6xl flex-col gap-8 px-5 pt-4 pb-24 sm:px-10">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div class="flex flex-col gap-1">
-			<h1 class="font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal">
+			<h1 class="text-display-l">
 				{m.room_title()}
 			</h1>
 			<p class="text-sm text-ink-3">{code}</p>
@@ -460,7 +460,7 @@
 				class="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
 				aria-labelledby="film-title"
 			>
-				<h2 id="film-title" class="font-display text-2xl font-normal">{m.room_film_title()}</h2>
+				<h2 id="film-title" class="text-heading-m">{m.room_film_title()}</h2>
 				<p class="text-ink-2">{m.room_film_hint()}</p>
 				<div class="flex flex-col gap-2">
 					<span class="text-sm font-semibold" id="film-file-label">{m.room_film_file()}</span>

@@ -108,3 +108,27 @@ export function localDateTime(date: Date, timeZone: string, locale: string): str
 		hourCycle: 'h23'
 	}).format(date);
 }
+
+/** The hour (0–23, with minutes as a fraction) of a moment in a time zone. */
+export function localHour(date: Date, timeZone: string): number {
+	const [h = '0', m = '0'] = localTime(date, timeZone).split(':');
+	return Number(h) + Number(m) / 60;
+}
+
+export type PartOfDay = 'morning' | 'lunchtime' | 'afternoon' | 'evening' | 'night';
+
+/** Morning 5–12, lunchtime 12–14, afternoon 14–17, evening 17–22, night otherwise. */
+export function partOfDay(hour: number): PartOfDay {
+	if (hour >= 5 && hour < 12) return 'morning';
+	if (hour >= 12 && hour < 14) return 'lunchtime';
+	if (hour >= 14 && hour < 17) return 'afternoon';
+	if (hour >= 17 && hour < 22) return 'evening';
+	return 'night';
+}
+
+/** The window sky for a local hour: day 7–17, evening 17–21 and 5–7, night otherwise. */
+export function skyFor(hour: number): 'day' | 'evening' | 'night' {
+	if (hour >= 7 && hour < 17) return 'day';
+	if ((hour >= 17 && hour < 21) || (hour >= 5 && hour < 7)) return 'evening';
+	return 'night';
+}
