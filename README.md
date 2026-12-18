@@ -11,7 +11,8 @@ A private space for long-distance couples: watch a film in sync while you see ea
 
 - [User guide](docs/user-guide.md): how to use Lamplight, for couples and guests
 - [Developer guide](docs/developer-guide.md): architecture, setup, configuration and how to change things
-- [Deploying](deploy/README.md) and the [launch checklist](docs/launch-checklist.md)
+- [Server guide](docs/server-guide.md): choosing a host that works in France and China, setup, backups and updates
+- [Deploying](deploy/README.md) (short version) and the [launch checklist](docs/launch-checklist.md)
 
 ## Stack
 

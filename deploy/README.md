@@ -1,5 +1,8 @@
 # Deploying Lamplight
 
+For a full walk-through (choosing a provider, securing the server, backups, updates and
+troubleshooting), see [docs/server-guide.md](../docs/server-guide.md).
+
 One small server runs everything: the site, the realtime service, the TURN relay and HTTPS.
 
 ## Where to host it
@@ -30,13 +33,9 @@ when a direct connection is impossible, the video call (about 1–2 Mbit/s per d
 ## Backups
 
 Accounts and couple data are one SQLite file in the `lamplight_data` volume; uploaded films are in
-its `media` folder (large, and easy to upload again, so you may leave them out). Back the database up daily,
-for example with a cron job that copies it safely while the site runs:
-
-```sh
-docker compose exec web node -e "require('node:sqlite'); new (require('node:sqlite').DatabaseSync)('/app/data/lamplight.db').exec(\"VACUUM INTO '/app/data/backup.db'\")"
-docker compose cp web:/app/data/backup.db ./lamplight-$(date +%F).db
-```
+its `media` folder (large, and easy to upload again, so you may leave them out). Back the database up daily:
+[docs/server-guide.md](../docs/server-guide.md#12-backups) has a backup script, a cron line and
+how to restore.
 
 ## Check it
 
