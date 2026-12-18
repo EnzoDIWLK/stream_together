@@ -6,7 +6,13 @@ import { db } from '#lib/server/db.js';
 import { field } from '#lib/server/form.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { SESSION_COOKIE } from '#lib/server/sessions.js';
-import { changePassword, deleteAccount, updateProfile } from '#lib/server/settings.js';
+import {
+	changePassword,
+	deleteAccount,
+	IMPORT_MAX_BYTES,
+	importData,
+	updateProfile
+} from '#lib/server/settings.js';
 import { spaceChanged } from '#lib/server/space-events.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -52,6 +58,27 @@ export const actions: Actions = {
 		if (problem) return fail(400, { password: { problem } });
 		passwordLimiter.reset(user.id);
 		return { passwordSaved: true };
+	},
+
+	/** Adds the plans, films and free hours of a "Download my data" file to my space. */
+	import: async ({ locals, url, request }) => {
+		const user = requireUser(locals, url);
+		const file = (await request.formData()).get('file');
+		if (!(file instanceof File) || file.size === 0) {
+			return fail(400, { upload: { problem: 'missing' as const } });
+		}
+		if (file.size > IMPORT_MAX_BYTES) return fail(413, { upload: { problem: 'large' as const } });
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(await file.text());
+		} catch {
+			return fail(400, { upload: { problem: 'invalid' as const } });
+		}
+		const result = importData(db(), user.id, parsed);
+		if (!result) return fail(400, { upload: { problem: 'invalid' as const } });
+		const space = getSpace(db(), user.id);
+		if (space) spaceChanged(space.id);
+		return { imported: result };
 	},
 
 	delete: async ({ locals, url, request, cookies }) => {

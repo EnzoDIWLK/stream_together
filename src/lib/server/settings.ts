@@ -1,7 +1,7 @@
 import { getSpace, isTimeZone, MIN_PASSWORD } from './accounts';
 import { transaction, type Db } from './db';
 import { hashPassword, verifyPassword } from './password';
-import { hashToken } from './tokens';
+import { hashToken, newId } from './tokens';
 
 /** Account settings: profile, password, data export and deleting the account. */
 
@@ -168,4 +168,121 @@ export async function deleteAccount(
 		}
 		return { partnerSpace: space?.id ?? null };
 	});
+}
+
+/**
+ * Largest file accepted by importData's caller (under adapter-node's default 512 KB request
+ * limit), and most items read from one file.
+ */
+export const IMPORT_MAX_BYTES = 500 * 1024;
+const IMPORT_MAX_ITEMS = 1000;
+
+export interface ImportResult {
+	plansAdded: number;
+	filmsAdded: number;
+	/** Items already in the space (same plan at the same time, or same film), left as they are. */
+	skipped: number;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v: unknown) => (typeof v === 'string' ? v : null);
+const time = (v: unknown) => {
+	const ms = typeof v === 'string' ? Date.parse(v) : NaN;
+	return Number.isNaN(ms) ? null : ms;
+};
+
+/**
+ * Adds the plans, watch list and free hours of a file made by "Download my data" to
+ * the person's space. Nothing is replaced or deleted: items already there are skipped,
+ * and items that don't read correctly are left out. Returns null when the file isn't
+ * a Lamplight export at all.
+ */
+export function importData(
+	db: Db,
+	userId: string,
+	data: unknown,
+	now = Date.now()
+): ImportResult | null {
+	if (!isRecord(data) || !isRecord(data.account)) return null;
+	const plans = Array.isArray(data.plans) ? data.plans.slice(0, IMPORT_MAX_ITEMS) : null;
+	const films = Array.isArray(data.watchList) ? data.watchList.slice(0, IMPORT_MAX_ITEMS) : null;
+	if (!plans || !films) return null;
+	const space = getSpace(db, userId);
+	if (!space) return null;
+
+	// The file names people, not accounts: match them to the people in this space.
+	const byName = new Map<string, string>([[space.me.name, space.me.id]]);
+	if (space.partner) byName.set(space.partner.name, space.partner.id);
+	const who = (v: unknown) => byName.get(text(v) ?? '') ?? null;
+	const kinds = ['visit', 'call', 'date', 'other'];
+	const cleanTitle = (v: unknown) => {
+		const t = (text(v) ?? '').trim().replace(/\s+/g, ' ');
+		return t && t.length <= 80 ? t : null;
+	};
+
+	const result: ImportResult = { plansAdded: 0, filmsAdded: 0, skipped: 0 };
+	transaction(db, () => {
+		const planExists = db.prepare(
+			'SELECT 1 FROM plans WHERE couple_id = ? AND kind = ? AND title = ? AND starts_at = ?'
+		);
+		const addPlan = db.prepare(
+			`INSERT INTO plans (id, couple_id, kind, title, starts_at, created_by, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)`
+		);
+		for (const p of plans) {
+			if (!isRecord(p)) continue;
+			const kind = text(p.kind);
+			const title = cleanTitle(p.title);
+			const startsAt = time(p.startsAt);
+			if (!kind || !kinds.includes(kind) || !title || startsAt === null) continue;
+			if (planExists.get(space.id, kind, title, startsAt)) {
+				result.skipped++;
+				continue;
+			}
+			addPlan.run(newId(), space.id, kind, title, startsAt, who(p.addedBy), time(p.addedAt) ?? now);
+			result.plansAdded++;
+		}
+
+		const filmExists = db.prepare(
+			'SELECT 1 FROM watchlist WHERE couple_id = ? AND title = ? COLLATE NOCASE'
+		);
+		const addFilm = db.prepare(
+			`INSERT INTO watchlist (id, couple_id, title, added_by, added_at, watched_at)
+			 VALUES (?, ?, ?, ?, ?, ?)`
+		);
+		for (const f of films) {
+			if (!isRecord(f)) continue;
+			const title = cleanTitle(f.title);
+			if (!title) continue;
+			if (filmExists.get(space.id, title)) {
+				result.skipped++;
+				continue;
+			}
+			addFilm.run(
+				newId(),
+				space.id,
+				title,
+				who(f.addedBy),
+				time(f.addedAt) ?? now,
+				time(f.watchedAt)
+			);
+			result.filmsAdded++;
+		}
+
+		const hours = isRecord(data.account) ? data.account.freeHours : null;
+		if (isRecord(hours)) {
+			const from = Number(hours.from);
+			const to = Number(hours.to);
+			const ok = (h: number) => Number.isFinite(h) && h >= 0 && h <= 24 && Number.isInteger(h * 2);
+			if (ok(from) && ok(to) && from < to) {
+				db.prepare('UPDATE users SET free_from = ?, free_to = ? WHERE id = ?').run(
+					from,
+					to,
+					userId
+				);
+			}
+		}
+	});
+	return result;
 }

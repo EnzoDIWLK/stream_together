@@ -205,7 +205,7 @@
 	"settings_password_wrong": "That isn't your current password.",
 	"settings_limited": "Too many attempts. Wait 15 minutes, then try again.",
 	"settings_data_title": "Your data",
-	"settings_data_hint": "Download your account, your shared plans and your watch list as a JSON file.",
+	"settings_data_hint": "Download your account, your shared plans and your watch list as a JSON file, or upload one to bring them back.",
 	"settings_data_download": "Download my data",
 	"settings_delete_title": "Delete your account",
 	"settings_delete_hint_partner": "Your account is deleted at once and can't be recovered. {name} keeps your shared space, plans and watch list.",
@@ -213,5 +213,12 @@
 	"settings_delete_password": "Your password, to confirm",
 	"settings_delete_submit": "Delete my account",
 	"settings_delete_wrong": "That isn't your password. Your account was not deleted.",
-	"home_deleted": "Your account was deleted."
+	"home_deleted": "Your account was deleted.",
+	"settings_upload_label": "Upload a data file",
+	"settings_upload_hint": "A file from “Download my data”. Its plans and films are added to your space; nothing is replaced or deleted.",
+	"settings_upload_submit": "Upload my data",
+	"settings_upload_done": "Plans added: {plans}. Films added: {films}. Already in your space: {skipped}.",
+	"settings_upload_missing": "Choose the file first.",
+	"settings_upload_large": "That file is larger than 500 KB. Data files from Lamplight are much smaller.",
+	"settings_upload_invalid": "That isn't a Lamplight data file. Use the file that “Download my data” saved."
 }

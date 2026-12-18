@@ -12,6 +12,17 @@
 	const profile = $derived(form && 'profile' in form ? form.profile : null);
 	const password = $derived(form && 'password' in form ? form.password : null);
 	const remove = $derived(form && 'remove' in form ? form.remove : null);
+	const upload = $derived(form && 'upload' in form ? form.upload : null);
+	const imported = $derived(form && 'imported' in form ? form.imported : null);
+	const uploadError = $derived(
+		upload?.problem === 'missing'
+			? m.settings_upload_missing()
+			: upload?.problem === 'large'
+				? m.settings_upload_large()
+				: upload?.problem === 'invalid'
+					? m.settings_upload_invalid()
+					: null
+	);
 
 	// The official list misses some names devices use, so the saved zone is always offered.
 	const zones = $derived(
@@ -180,6 +191,46 @@
 		>
 			{m.settings_data_download()}
 		</a>
+		<form
+			method="POST"
+			action="?/import"
+			enctype="multipart/form-data"
+			use:enhance
+			class="flex flex-col gap-3 border-t border-line pt-5"
+			novalidate
+		>
+			<Field
+				id="data-file"
+				label={m.settings_upload_label()}
+				hint={m.settings_upload_hint()}
+				error={uploadError}
+			>
+				{#snippet children({ id, describedBy, invalid })}
+					<input
+						{id}
+						name="file"
+						type="file"
+						accept="application/json,.json"
+						required
+						class="block w-full text-ink-2 file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-full file:border-[1.5px] file:border-line-strong file:bg-surface file:px-5 file:font-semibold file:text-ink"
+						aria-describedby={describedBy}
+						aria-invalid={invalid}
+					/>
+				{/snippet}
+			</Field>
+			<button type="submit" class="{secondaryButton} self-start">
+				{m.settings_upload_submit()}
+			</button>
+			{#if imported}
+				<p class="m-0 text-ink-success" role="status">
+					{m.settings_upload_done({
+						plans: imported.plansAdded,
+						films: imported.filmsAdded,
+						skipped: imported.skipped
+					})}
+				</p>
+			{/if}
+		</form>
 	</section>
 
 	<form

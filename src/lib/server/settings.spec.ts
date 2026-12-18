@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { acceptInvite, createInvite, getSpace, signIn, signUp } from './accounts';
 import { openDb, type Db } from './db';
 import { createSession, validateSession } from './sessions';
-import { changePassword, deleteAccount, exportData, updateProfile } from './settings';
+import { changePassword, deleteAccount, exportData, importData, updateProfile } from './settings';
 import { addFilm, addPlan, watchlist } from './together';
 
 let db: Db;
@@ -111,5 +111,66 @@ describe('deleting the account', () => {
 		expect(await deleteAccount(db, enzo, PASSWORD)).toEqual({ partnerSpace: null });
 		expect(db.prepare('SELECT COUNT(*) AS n FROM couples').get()).toEqual({ n: 0 });
 		expect(db.prepare('SELECT COUNT(*) AS n FROM watchlist').get()).toEqual({ n: 0 });
+	});
+});
+
+describe('importing a data file', () => {
+	it('adds what the file has, matching people by name, and skips what is already there', async () => {
+		const { enzo, lin, space } = await pair();
+		addFilm(db, space, enzo, 'Amélie');
+		addPlan(db, space, lin, {
+			kind: 'call',
+			title: 'Sunday call',
+			startsAt: Date.UTC(2027, 0, 3, 13)
+		});
+		const file = {
+			account: { name: 'enzo', freeHours: { from: 18, to: 24 } },
+			plans: [
+				{
+					kind: 'call',
+					title: 'Sunday call',
+					startsAt: '2027-01-03T13:00:00.000Z',
+					addedBy: 'lin'
+				},
+				{ kind: 'visit', title: 'Lin lands', startsAt: '2027-01-24T14:40:00.000Z', addedBy: 'lin' },
+				{ kind: 'party', title: 'Not a kind', startsAt: '2027-01-24T14:40:00.000Z' },
+				{ kind: 'date', title: 'No date' }
+			],
+			watchList: [
+				{ title: 'amélie', addedBy: 'enzo' },
+				{ title: 'Spirited Away', addedBy: 'someone else', watchedAt: '2026-12-01T20:00:00.000Z' },
+				{ title: '' }
+			]
+		};
+		expect(importData(db, enzo, file)).toEqual({ plansAdded: 1, filmsAdded: 1, skipped: 2 });
+		expect(watchlist(db, space).find((f) => f.title === 'Spirited Away')).toMatchObject({
+			addedBy: null,
+			watchedAt: Date.parse('2026-12-01T20:00:00.000Z')
+		});
+		const data = exportData(db, enzo);
+		expect(data?.plans.find((p) => p.title === 'Lin lands')?.addedBy).toBe('lin');
+		expect(data?.account.freeHours).toEqual({ from: 18, to: 24 });
+		// Importing the same file again adds nothing.
+		expect(importData(db, enzo, file)).toEqual({ plansAdded: 0, filmsAdded: 0, skipped: 4 });
+	});
+
+	it('round-trips an export into a new account', async () => {
+		const { enzo, space } = await pair();
+		addFilm(db, space, enzo, 'Amélie');
+		addPlan(db, space, enzo, {
+			kind: 'date',
+			title: 'Dinner',
+			startsAt: Date.UTC(2027, 1, 14, 19)
+		});
+		const file = JSON.parse(JSON.stringify(exportData(db, enzo))) as unknown;
+		const mia = await account('mia');
+		expect(importData(db, mia, file)).toEqual({ plansAdded: 1, filmsAdded: 1, skipped: 0 });
+	});
+
+	it('refuses files that are not a Lamplight export', async () => {
+		const enzo = await account('enzo');
+		expect(importData(db, enzo, null)).toBeNull();
+		expect(importData(db, enzo, [1, 2])).toBeNull();
+		expect(importData(db, enzo, { account: {}, plans: 'x', watchList: [] })).toBeNull();
 	});
 });
