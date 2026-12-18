@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { hoursAhead, localTime, sharedHours, utcOffsetMinutes } from './dual-time';
+import {
+	formatHour,
+	hoursAhead,
+	localTime,
+	sharedHours,
+	sharedHoursAround,
+	utcOffsetMinutes,
+	zonedTimeToUtc
+} from './dual-time';
 
 // 18 December 2026, 11:40 UTC: winter time in France
 const winter = new Date('2026-12-18T11:40:00Z');
@@ -40,5 +48,50 @@ describe('sharedHours', () => {
 	});
 	it('returns null when there is no overlap', () => {
 		expect(sharedHours({ from: 18, to: 22 }, { from: 9, to: 12 }, 7)).toBeNull();
+	});
+});
+
+describe('sharedHoursAround', () => {
+	it('finds the evening overlap between Toulouse and Beijing', () => {
+		// Both free 18–23 in their own time; Beijing 7 h ahead: 18–23 there is 11–16 here.
+		expect(sharedHoursAround({ from: 18, to: 23 }, { from: 18, to: 23 }, 7)).toEqual([]);
+		// I'm free 9–23, they are free 9–24: their 9–24 is my 2–17.
+		expect(sharedHoursAround({ from: 9, to: 23 }, { from: 9, to: 24 }, 7)).toEqual([
+			{ from: 9, to: 17 }
+		]);
+	});
+	it('finds overlaps that cross midnight', () => {
+		// They are 10 h behind and free 14–20 their time: that's 24–30, i.e. my 0–6 next day.
+		expect(sharedHoursAround({ from: 0, to: 8 }, { from: 14, to: 20 }, -10)).toEqual([
+			{ from: 0, to: 6 }
+		]);
+	});
+});
+
+describe('formatHour', () => {
+	it('writes hours as a clock', () => {
+		expect(formatHour(9)).toBe('09:00');
+		expect(formatHour(21.5)).toBe('21:30');
+		expect(formatHour(25)).toBe('01:00');
+		expect(formatHour(-1)).toBe('23:00');
+	});
+});
+
+describe('zonedTimeToUtc', () => {
+	it('reads a wall-clock time in the given time zone', () => {
+		expect(zonedTimeToUtc('2027-01-20T18:30', 'Asia/Shanghai')).toBe(
+			Date.parse('2027-01-20T10:30:00Z')
+		);
+		expect(zonedTimeToUtc('2027-07-01T09:00', 'Europe/Paris')).toBe(
+			Date.parse('2027-07-01T07:00:00Z')
+		);
+	});
+	it('handles the day daylight saving time starts', () => {
+		expect(zonedTimeToUtc('2027-03-28T12:00', 'Europe/Paris')).toBe(
+			Date.parse('2027-03-28T10:00:00Z')
+		);
+	});
+	it('rejects unreadable values', () => {
+		expect(zonedTimeToUtc('tomorrow', 'UTC')).toBeNull();
 	});
 });

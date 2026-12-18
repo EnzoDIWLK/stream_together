@@ -90,7 +90,7 @@ export async function signIn(db: Db, email: string, password: string): Promise<s
 const DUMMY_HASH =
 	'scrypt$32768$8$1$c2FsdHNhbHRzYWx0c2FsdA==$yWb2m9q3x8Q0d1Yk5uJ2lQ6Q7n0bHc0q2x1u7mQ3x9Y=';
 
-interface Member {
+export interface Member {
 	id: string;
 	name: string;
 	timeZone: string;

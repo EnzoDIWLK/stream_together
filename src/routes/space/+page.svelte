@@ -5,15 +5,20 @@
 	import type { Path } from '$app/types';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
-	import { hoursAhead, localTime } from '#lib/time/dual-time.js';
+	import { differenceLabel } from '#lib/time/difference.js';
+	import { localTime } from '#lib/time/dual-time.js';
 	import { input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
 	import Field from '#lib/ui/Field.svelte';
+	import Countdown from './Countdown.svelte';
+	import FreeHours from './FreeHours.svelte';
+	import Plans from './Plans.svelte';
+	import Watchlist from './Watchlist.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const pasteError = $derived(
-		!form?.problem
+		!form || !('problem' in form) || !form.problem
 			? null
 			: form.problem === 'invalid'
 				? m.space_paste_invalid()
@@ -27,6 +32,13 @@
 					}[form.problem]()
 	);
 	const space = $derived(data.space);
+	const names = $derived(
+		Object.fromEntries(
+			[space.me, ...(space.partner ? [space.partner] : [])].map((p) => [p.id, p.name])
+		)
+	);
+	const planForm = $derived(form && 'plan' in form ? (form.plan ?? null) : null);
+	const filmForm = $derived(form && 'film' in form ? (form.film ?? null) : null);
 
 	let now = $state(new Date());
 	onMount(() => {
@@ -62,7 +74,7 @@
 					{localTime(now, space.partner.timeZone)}
 				</dd>
 				<dd class="m-0 text-sm text-ink-3">
-					{m.hours_ahead({ hours: hoursAhead(now, space.me.timeZone, space.partner.timeZone) })}
+					{differenceLabel(now, space.me.timeZone, space.partner.timeZone)}
 				</dd>
 			{:else}
 				<dt class="text-sm font-semibold text-ink-3">{m.space_waiting_partner()}</dt>
@@ -72,6 +84,29 @@
 			{/if}
 		</div>
 	</dl>
+
+	<Countdown visit={data.nextVisit} me={space.me} partner={space.partner} {now} />
+
+	<div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+		<Plans
+			plans={data.plans}
+			me={space.me}
+			partner={space.partner}
+			{names}
+			values={planForm}
+			problem={planForm?.problem ?? null}
+		/>
+		<div class="flex flex-col gap-6">
+			<FreeHours
+				me={space.me}
+				partner={space.partner}
+				hours={data.freeHours}
+				{now}
+				problem={!!(form && 'hoursProblem' in form)}
+			/>
+			<Watchlist films={data.films} {names} values={filmForm} problem={!!filmForm} />
+		</div>
+	</div>
 
 	{#if !space.partner}
 		<form
@@ -92,7 +127,7 @@
 							{id}
 							name="link"
 							class="{input} min-w-0 flex-[1_1_260px]"
-							value={form?.link ?? ''}
+							value={form && 'link' in form ? form.link : ''}
 							placeholder="https://…/join/…"
 							autocomplete="off"
 							spellcheck="false"

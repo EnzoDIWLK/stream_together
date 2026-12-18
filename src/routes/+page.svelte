@@ -4,7 +4,8 @@
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
-	import { hoursAhead, localTime } from '#lib/time/dual-time.js';
+	import { differenceLabel } from '#lib/time/difference.js';
+	import { localTime } from '#lib/time/dual-time.js';
 
 	const here = 'Europe/Paris';
 	const there = 'Asia/Shanghai';
@@ -39,7 +40,7 @@
 		<div class="flex flex-col gap-1">
 			<dt class="text-sm font-semibold">{m.clock_there()}</dt>
 			<dd class="font-display text-5xl tabular-nums">{localTime(now, there)}</dd>
-			<dd class="text-sm text-ink-3">{m.hours_ahead({ hours: hoursAhead(now, here, there) })}</dd>
+			<dd class="text-sm text-ink-3">{differenceLabel(now, here, there)}</dd>
 		</div>
 	</dl>
 </main>
