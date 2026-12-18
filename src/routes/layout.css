@@ -1,5 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/fraunces';
+/* The full Fraunces build carries the SOFT and WONK axes the Figma text styles use. */
+@import '@fontsource-variable/fraunces/full.css';
 @import '@fontsource-variable/figtree';
 @import '../lib/styles/tokens.css';
 
@@ -17,6 +18,8 @@
 	--color-inverse: var(--color-bg-inverse);
 	--color-highlight: var(--color-bg-highlight);
 	--color-frame: var(--color-window-frame);
+	--color-track: var(--color-bg-track);
+	--color-track-soft: var(--color-bg-track-soft);
 
 	--color-ink: var(--color-text-primary);
 	--color-ink-2: var(--color-text-secondary);
@@ -28,16 +31,92 @@
 	--color-on-band-muted: var(--color-text-on-band-muted);
 	--color-on-inverse: var(--color-text-on-inverse);
 	--color-on-accent: var(--color-text-on-accent);
+	--color-on-tint: var(--color-text-on-tint);
 
 	--color-line: var(--color-border-default);
 	--color-line-strong: var(--color-border-strong);
 	--color-focus: var(--color-border-focus);
 
-	--radius-xl: var(--radius-xl);
-	--radius-2xl: var(--radius-2xl);
+	--radius-sm: 6px;
+	--radius-md: 12px;
+	--radius-lg: 18px;
+	--radius-xl: 24px;
+	--radius-2xl: 28px;
+
+	/* Figma effect styles Shadow/Soft and Shadow/Raised */
+	--shadow-soft: 0 2px 6px rgb(59 42 34 / 0.06);
+	--shadow-raised: 0 12px 32px rgb(59 42 34 / 0.12);
+}
+
+/*
+ * The Figma text styles, one utility each. Fraunces is set with SOFT 0 and WONK 1 as in Figma.
+ * Large sizes scale down on small screens so headings never overflow a phone.
+ */
+@utility text-display-xl {
+	font-family: var(--font-display);
+	font-size: clamp(44px, 7vw, 80px);
+	line-height: 1.02;
+	letter-spacing: -0.015em;
+	font-weight: 400;
+}
+@utility text-display-l {
+	font-family: var(--font-display);
+	font-size: clamp(34px, 4.5vw, 48px);
+	line-height: 1.1;
+	letter-spacing: -0.005em;
+	font-weight: 400;
+}
+@utility text-heading-m {
+	font-family: var(--font-display);
+	font-size: 26px;
+	line-height: 1.25;
+	font-weight: 400;
+}
+@utility text-number-countdown {
+	font-family: var(--font-display);
+	font-size: clamp(48px, 6vw, 64px);
+	line-height: 1;
+	letter-spacing: -0.01em;
+	font-weight: 300;
+}
+@utility text-number-clock {
+	font-family: var(--font-display);
+	font-size: clamp(34px, 4vw, 44px);
+	line-height: 1.05;
+	font-weight: 400;
+}
+@utility text-body-l {
+	font-size: 19px;
+	line-height: 1.6;
+}
+@utility text-body-m {
+	font-size: 16px;
+	line-height: 1.55;
+}
+@utility text-body-s {
+	font-size: 14px;
+	line-height: 1.5;
+}
+@utility text-label-m {
+	font-size: 16px;
+	line-height: 1.4;
+	font-weight: 600;
+}
+@utility text-label-s {
+	font-size: 14px;
+	line-height: 1.4;
+	font-weight: 600;
 }
 
 @layer base {
+	.font-display,
+	h1,
+	h2,
+	h3 {
+		font-variation-settings:
+			'SOFT' 0,
+			'WONK' 1;
+	}
 	html {
 		background: var(--color-bg-page);
 		color: var(--color-text-primary);

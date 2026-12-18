@@ -24,10 +24,10 @@ const enzo = {
 	name: 'Enzo',
 	timeZone: 'Europe/Paris'
 };
-const lin = {
-	email: 'lin@example.cn',
+const vicky = {
+	email: 'vicky@example.cn',
 	password: 'another long secret',
-	name: 'Lin',
+	name: 'Vicky',
 	timeZone: 'Asia/Shanghai'
 };
 
@@ -94,16 +94,16 @@ describe('sessions', () => {
 describe('invites', () => {
 	it('lets the partner join once, then the space is full', async () => {
 		const enzoId = await account(enzo);
-		const linId = await account(lin);
+		const vickyId = await account(vicky);
 		const invite = createInvite(db, enzoId);
 		expect(invite).not.toBeNull();
 		const code = invite?.code ?? '';
 		expect(readInvite(db, code)).toMatchObject({ ok: true, inviterName: 'Enzo' });
 
-		expect(acceptInvite(db, linId, code)).toMatchObject({ ok: true });
+		expect(acceptInvite(db, vickyId, code)).toMatchObject({ ok: true });
 		const space = getSpace(db, enzoId);
-		expect(space?.partner?.name).toBe('Lin');
-		expect(getSpace(db, linId)?.id).toBe(space?.id);
+		expect(space?.partner?.name).toBe('Vicky');
+		expect(getSpace(db, vickyId)?.id).toBe(space?.id);
 
 		expect(readInvite(db, code)).toEqual({ ok: false, problem: 'used' });
 		expect(createInvite(db, enzoId)).toBeNull();
@@ -119,13 +119,13 @@ describe('invites', () => {
 
 	it("can't be used on your own space or when you already have a partner", async () => {
 		const enzoId = await account(enzo);
-		const linId = await account(lin);
-		const third = await account({ ...lin, email: 'third@example.com', name: 'Sam' });
+		const vickyId = await account(vicky);
+		const third = await account({ ...vicky, email: 'third@example.com', name: 'Sam' });
 		const code = createInvite(db, enzoId)?.code ?? '';
 		expect(acceptInvite(db, enzoId, code)).toEqual({ ok: false, problem: 'own-invite' });
-		acceptInvite(db, linId, createInvite(db, enzoId)?.code ?? '');
+		acceptInvite(db, vickyId, createInvite(db, enzoId)?.code ?? '');
 		const samInvite = createInvite(db, third)?.code ?? '';
-		expect(acceptInvite(db, linId, samInvite)).toEqual({ ok: false, problem: 'already-paired' });
+		expect(acceptInvite(db, vickyId, samInvite)).toEqual({ ok: false, problem: 'already-paired' });
 	});
 });
 

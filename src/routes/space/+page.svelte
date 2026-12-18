@@ -1,18 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { liveSpaceUpdates } from '#lib/live.js';
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { differenceLabel } from '#lib/time/difference.js';
-	import { localTime } from '#lib/time/dual-time.js';
+	import type { Plan, PlanKind } from '#lib/server/together.js';
+	import type { OpenOptions } from './PlanDialog.svelte';
 	import { input, primaryButton, secondaryButton } from '#lib/ui/styles.js';
 	import Field from '#lib/ui/Field.svelte';
+	import Window from '#lib/ui/Window.svelte';
+	import ComingUp from './ComingUp.svelte';
 	import Countdown from './Countdown.svelte';
-	import FreeHours from './FreeHours.svelte';
-	import Plans from './Plans.svelte';
+	import GoodHours from './GoodHours.svelte';
+	import NextUp from './NextUp.svelte';
+	import PlanDialog from './PlanDialog.svelte';
 	import Watchlist from './Watchlist.svelte';
 	import type { PageProps } from './$types';
 
@@ -47,93 +51,78 @@
 		return () => clearInterval(id);
 	});
 
-	// Live updates: when either of you changes something, reload the page's data.
-	onMount(() => {
-		let pending: ReturnType<typeof setTimeout> | undefined;
-		// Several changes in a row (or our own form's reload) trigger one refresh.
-		const refresh = () => {
-			clearTimeout(pending);
-			pending = setTimeout(() => void invalidateAll(), 150);
-		};
-		const events = new EventSource(resolve('/space/events'));
-		let dropped = false;
-		events.addEventListener('message', refresh);
-		events.addEventListener('error', () => (dropped = true));
-		// After a dropped connection (sleep, network change), catch up on what was missed.
-		events.addEventListener('open', () => {
-			if (dropped) refresh();
-			dropped = false;
-		});
-		const onVisible = () => {
-			if (document.visibilityState === 'visible') refresh();
-		};
-		document.addEventListener('visibilitychange', onVisible);
-		return () => {
-			clearTimeout(pending);
-			events.close();
-			document.removeEventListener('visibilitychange', onVisible);
-		};
-	});
+	liveSpaceUpdates();
+
 	const city = (tz: string) => tz.split('/').at(-1)?.replaceAll('_', ' ') ?? tz;
-	const roomHref = $derived(resolve(localizeHref(`/room/${space.roomCode}`) as Path));
 	const inviteHref = $derived(resolve(localizeHref('/space/invite') as Path));
+
+	/** The next call, date or other plan still to come (or started less than 3 hours ago). */
+	const nextPlan = $derived(data.plans.find((p) => p.kind !== 'visit') ?? null);
+	let planDialog: { open: (options?: OpenOptions) => void } | undefined = $state();
+	function addPlan(kind: PlanKind = 'visit') {
+		planDialog?.open({ kind });
+	}
+	function editPlan(plan: Plan) {
+		planDialog?.open({ plan });
+	}
+	const toWatch = $derived(data.films.filter((f) => !f.watchedAt));
 </script>
 
 <svelte:head><title>{m.space_title()}</title></svelte:head>
 
-<main class="mx-auto flex max-w-6xl flex-col gap-10 px-5 pt-6 pb-24 sm:px-10">
-	<div class="flex flex-col gap-2">
-		<h1 class="font-display text-[clamp(36px,5vw,56px)] leading-tight font-normal">
-			{m.space_title()}
-		</h1>
-		{#if space.partner}
-			<p class="text-lg text-ink-2">{m.space_together_since({ name: space.partner.name })}</p>
-		{/if}
-	</div>
+<main class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-2 pb-16 md:px-10 lg:gap-8 xl:px-20">
+	<h1 class="sr-only">{m.space_title()}</h1>
 
-	<dl class="grid gap-6 sm:grid-cols-2">
-		<div class="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-6">
-			<dt class="text-sm font-semibold">{space.me.name}, {city(space.me.timeZone)}</dt>
-			<dd class="m-0 font-display text-5xl tabular-nums">{localTime(now, space.me.timeZone)}</dd>
-		</div>
-		<div class="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-6">
-			{#if space.partner}
-				<dt class="text-sm font-semibold">{space.partner.name}, {city(space.partner.timeZone)}</dt>
-				<dd class="m-0 font-display text-5xl tabular-nums">
-					{localTime(now, space.partner.timeZone)}
-				</dd>
-				<dd class="m-0 text-sm text-ink-3">
-					{differenceLabel(now, space.me.timeZone, space.partner.timeZone)}
-				</dd>
-			{:else}
-				<dt class="text-sm font-semibold text-ink-3">{m.space_waiting_partner()}</dt>
-				<dd class="m-0 pt-3">
-					<a href={inviteHref} class={primaryButton}>{m.space_invite_cta()}</a>
-				</dd>
-			{/if}
-		</div>
-	</dl>
+	<div class="grid gap-6 lg:grid-cols-2 lg:gap-8">
+		<!-- Figma "Windows card": both clocks as windows -->
+		<section
+			class="flex flex-col gap-6 rounded-2xl border border-line bg-surface p-6 sm:p-9"
+			aria-labelledby="windows-title"
+		>
+			<p id="windows-title" class="m-0 text-body-s text-ink-3">
+				{space.partner
+					? m.space_together_since({ name: space.partner.name })
+					: m.space_waiting_partner()}
+			</p>
+			<div class="flex flex-1 items-end justify-center gap-5 sm:gap-9">
+				<Window
+					{now}
+					timeZone={space.me.timeZone}
+					who={m.space_you({ city: city(space.me.timeZone) })}
+				/>
+				{#if space.partner}
+					<Window
+						{now}
+						timeZone={space.partner.timeZone}
+						who={m.space_them({ name: space.partner.name, city: city(space.partner.timeZone) })}
+						extra={differenceLabel(now, space.me.timeZone, space.partner.timeZone)}
+					/>
+				{:else}
+					<div class="flex w-full max-w-[240px] flex-col gap-3">
+						<Window {now} who={m.space_alone_label()} extra={m.space_window_empty()} />
+						<a href={inviteHref} class="{primaryButton} self-start">{m.space_invite_cta()}</a>
+					</div>
+				{/if}
+			</div>
+		</section>
 
-	<Countdown visit={data.nextVisit} me={space.me} partner={space.partner} {now} />
-
-	<div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-		<Plans
-			plans={data.plans}
-			me={space.me}
-			partner={space.partner}
-			{names}
-			values={planForm}
-			problem={planForm?.problem ?? null}
-		/>
-		<div class="flex flex-col gap-6">
-			<FreeHours
+		<div class="flex flex-col gap-5">
+			<NextUp
+				plan={nextPlan}
 				me={space.me}
 				partner={space.partner}
-				hours={data.freeHours}
 				{now}
-				problem={!!(form && 'hoursProblem' in form)}
+				roomCode={space.roomCode}
+				onAdd={() => addPlan('call')}
+				onEdit={editPlan}
 			/>
-			<Watchlist films={data.films} {names} values={filmForm} problem={!!filmForm} />
+			<Countdown
+				visit={data.nextVisit}
+				me={space.me}
+				{now}
+				onPlan={() => addPlan('visit')}
+				onEdit={editPlan}
+			/>
 		</div>
 	</div>
 
@@ -142,7 +131,7 @@
 			method="POST"
 			action="?/join"
 			use:enhance
-			class="flex max-w-2xl flex-col gap-3 rounded-2xl border border-line bg-surface p-6"
+			class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-7"
 		>
 			<Field
 				id="partner-link"
@@ -171,10 +160,39 @@
 		</form>
 	{/if}
 
-	<section class="flex flex-col items-start gap-3 rounded-2xl bg-band p-6 text-on-band sm:p-8">
-		<p class="m-0 text-on-band-muted">{m.space_room_hint()}</p>
-		<a href={roomHref} class="{secondaryButton} border-[var(--color-border-on-band)] text-on-band">
-			{m.space_room_cta()}
-		</a>
-	</section>
+	<div class="grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
+		<ComingUp
+			plans={data.plans.slice(0, 5)}
+			me={space.me}
+			partner={space.partner}
+			{names}
+			onAdd={() => addPlan()}
+			onEdit={editPlan}
+			total={data.plans.length}
+		/>
+		<Watchlist
+			films={toWatch.slice(0, 4)}
+			total={data.films.length}
+			meId={space.me.id}
+			{names}
+			values={filmForm}
+			problem={!!filmForm}
+		/>
+		<GoodHours
+			me={space.me}
+			partner={space.partner}
+			hours={data.freeHours}
+			{now}
+			problem={!!(form && 'hoursProblem' in form)}
+			onPlanCall={() => addPlan('call')}
+		/>
+	</div>
 </main>
+
+<PlanDialog
+	bind:this={planDialog}
+	me={space.me}
+	partner={space.partner}
+	values={planForm}
+	problem={planForm?.problem ?? null}
+/>

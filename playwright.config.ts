@@ -16,7 +16,12 @@ export default defineConfig({
 				HOST: '127.0.0.1',
 				ORIGIN: 'http://127.0.0.1:4173',
 				VITE_REALTIME_URL: 'ws://127.0.0.1:8787',
-				DATABASE_PATH: '.e2e/lamplight.db'
+				DATABASE_PATH: '.e2e/lamplight.db',
+				// The tests create many accounts from one address.
+				SIGNUP_LIMIT_PER_HOUR: '10000',
+				BODY_SIZE_LIMIT: 'Infinity',
+				MEDIA_PATH: '.e2e/media',
+				ADMIN_EMAILS: 'admin@example.com'
 			},
 			timeout: 120_000,
 			reuseExistingServer: !process.env.CI

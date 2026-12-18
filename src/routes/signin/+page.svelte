@@ -24,7 +24,7 @@
 <svelte:head><title>{m.signin_title()}</title></svelte:head>
 
 <main class="mx-auto flex max-w-xl flex-col gap-8 px-5 pt-6 pb-24 sm:px-10">
-	<h1 class="font-display text-[clamp(36px,5vw,52px)] leading-tight font-normal">
+	<h1 class="text-display-l">
 		{m.signin_title()}
 	</h1>
 

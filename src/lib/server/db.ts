@@ -63,6 +63,31 @@ const MIGRATIONS: string[] = [
 	CREATE INDEX watchlist_couple ON watchlist(couple_id, added_at);
 	ALTER TABLE users ADD COLUMN free_from REAL NOT NULL DEFAULT 9;
 	ALTER TABLE users ADD COLUMN free_to REAL NOT NULL DEFAULT 23;
+	`,
+	`
+	CREATE TABLE films (
+		id TEXT PRIMARY KEY,
+		couple_id TEXT REFERENCES couples(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		file TEXT NOT NULL,
+		mime TEXT NOT NULL,
+		size INTEGER NOT NULL,
+		uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+		created_at INTEGER NOT NULL,
+		expires_at INTEGER
+	);
+	CREATE INDEX films_couple ON films(couple_id, created_at);
+	CREATE TABLE film_reviews (
+		film_id TEXT NOT NULL REFERENCES watchlist(id) ON DELETE CASCADE,
+		user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		rating INTEGER CHECK (rating BETWEEN 1 AND 5),
+		note TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (film_id, user_id)
+	);
+	`,
+	`
+	ALTER TABLE users ADD COLUMN sky TEXT NOT NULL DEFAULT 'simple' CHECK (sky IN ('simple', 'real'));
 	`
 ];
 

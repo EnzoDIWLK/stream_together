@@ -20,16 +20,16 @@ export async function signUp(
 	return page;
 }
 
-/** Two accounts sharing one space: Enzo invited Lin, who pasted the link in her space. */
-export async function couple(browser: Browser): Promise<{ enzo: Page; lin: Page }> {
+/** Two accounts sharing one space: Enzo invited Vicky, who pasted the link in her space. */
+export async function couple(browser: Browser): Promise<{ enzo: Page; vicky: Page }> {
 	const stamp = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
 	const enzo = await signUp(browser, 'Enzo', `enzo-${stamp}@example.com`);
-	const lin = await signUp(browser, 'Lin', `lin-${stamp}@example.cn`);
+	const vicky = await signUp(browser, 'Vicky', `vicky-${stamp}@example.cn`);
 	await enzo.goto('/space/invite');
 	await enzo.getByRole('button', { name: 'Create invite link' }).click();
 	const link = await enzo.getByLabel('Invite your partner').inputValue();
-	await lin.getByLabel('Got a link from your partner? Paste it here').fill(link);
-	await lin.getByRole('button', { name: 'Join their space' }).click();
-	await expect(lin.getByText('You and Enzo share this space.')).toBeVisible();
-	return { enzo, lin };
+	await vicky.getByLabel('Got a link from your partner? Paste it here').fill(link);
+	await vicky.getByRole('button', { name: 'Join their space' }).click();
+	await expect(vicky.getByText('You and Enzo share this space.')).toBeVisible();
+	return { enzo, vicky };
 }

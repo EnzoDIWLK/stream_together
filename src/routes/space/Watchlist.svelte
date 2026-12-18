@@ -2,30 +2,57 @@
 	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Film } from '#lib/server/together.js';
-	import { card, input, secondaryButton } from '#lib/ui/styles.js';
+	import { cardLink, input, secondaryButton } from '#lib/ui/styles.js';
+	import { resolve } from '$app/paths';
+	import type { Path } from '$app/types';
+	import { localizeHref } from '#lib/paraglide/runtime.js';
 
+	/** Figma "Watch list" card. */
 	interface Props {
 		films: Film[];
+		/** Films in the whole list (to watch and watched), for the "See all" link. */
+		total?: number;
+		title?: string;
+		meId: string;
 		names: Record<string, string>;
 		values: { title: string } | null;
 		problem: boolean;
 	}
-	let { films, names, values, problem }: Props = $props();
+	let { films, total = 0, title, meId, names, values, problem }: Props = $props();
+
+	const status = (film: Film) =>
+		film.watchedAt
+			? m.film_watched()
+			: film.addedBy === meId
+				? m.film_you_picked()
+				: film.addedBy && names[film.addedBy]
+					? m.film_they_picked({ name: names[film.addedBy] ?? '' })
+					: '';
 </script>
 
-<section class={card} aria-labelledby="films-title">
-	<h2 id="films-title" class="m-0 font-display text-3xl font-normal">{m.films_title()}</h2>
+<section
+	class="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-7"
+	aria-labelledby="films-title"
+>
+	<div class="flex items-center justify-between gap-3">
+		<h2 id="films-title" class="m-0 text-heading-m text-ink">{title ?? m.films_title()}</h2>
+		{#if total}
+			<a href={resolve(localizeHref('/space/watchlist') as Path)} class={cardLink}>
+				{m.films_see_all({ count: total })}
+			</a>
+		{/if}
+	</div>
 
 	{#if films.length}
-		<ul class="m-0 flex list-none flex-col p-0">
+		<ul class="m-0 flex list-none flex-col gap-3.5 p-0">
 			{#each films as film (film.id)}
-				<li class="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
+				<li class="flex items-start gap-3 border-b border-line pb-3">
 					<form method="POST" action="?/watched" use:enhance>
 						<input type="hidden" name="id" value={film.id} />
 						<input type="hidden" name="watched" value={film.watchedAt ? 'no' : 'yes'} />
 						<button
 							type="submit"
-							class="grid size-7 place-items-center rounded-full border-[1.5px] {film.watchedAt
+							class="grid size-6 place-items-center rounded-full border-[1.5px] {film.watchedAt
 								? 'border-transparent bg-inverse text-on-inverse'
 								: 'border-line-strong'}"
 							aria-pressed={!!film.watchedAt}
@@ -36,7 +63,7 @@
 							{#if film.watchedAt}
 								<svg
 									viewBox="0 0 24 24"
-									class="size-4"
+									class="size-3.5"
 									fill="none"
 									stroke="currentColor"
 									stroke-width="3"
@@ -47,50 +74,48 @@
 							{/if}
 						</button>
 					</form>
-					<div class="flex min-w-0 flex-1 flex-col">
-						<span
-							class="break-words {film.watchedAt ? 'text-ink-3 line-through' : 'font-semibold'}"
-						>
-							{film.title}
+					<span
+						class="min-w-0 flex-1 break-words {film.watchedAt
+							? 'text-body-m text-ink-3 line-through'
+							: 'text-label-m text-ink'}"
+					>
+						{film.title}
+					</span>
+					<div class="flex shrink-0 flex-col items-end">
+						<span class="text-body-s {film.watchedAt ? 'text-ink-3' : 'text-ink-success'}">
+							{status(film)}
 						</span>
-						{#if film.addedBy && names[film.addedBy]}
-							<span class="text-sm text-ink-3">
-								{film.watchedAt
-									? m.film_watched()
-									: m.film_added_by({ name: names[film.addedBy] ?? '' })}
-							</span>
-						{/if}
+						<form method="POST" action="?/removeFilm" use:enhance>
+							<input type="hidden" name="id" value={film.id} />
+							<button
+								type="submit"
+								class="min-h-8 text-body-s text-ink-3 underline underline-offset-2 hover:text-ink"
+								aria-label={m.film_remove_label({ title: film.title })}
+							>
+								{m.plan_remove()}
+							</button>
+						</form>
 					</div>
-					<form method="POST" action="?/removeFilm" use:enhance>
-						<input type="hidden" name="id" value={film.id} />
-						<button
-							type="submit"
-							class="rounded-full px-3 py-2 text-sm text-ink-2 underline underline-offset-4 hover:text-ink"
-							aria-label={m.film_remove_label({ title: film.title })}
-						>
-							{m.plan_remove()}
-						</button>
-					</form>
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p class="m-0 text-ink-2">{m.films_empty()}</p>
+		<p class="m-0 text-body-m text-ink-2">{m.films_empty()}</p>
 	{/if}
 
 	<form
 		method="POST"
 		action="?/addFilm"
 		use:enhance
-		class="flex flex-col gap-2 border-t border-line pt-5"
+		class="mt-auto flex flex-col gap-2 pt-1"
 		novalidate
 	>
-		<label for="film-title" class="text-sm font-semibold">{m.film_add_label()}</label>
-		<div class="flex flex-wrap gap-3">
+		<label for="film-title" class="text-label-s">{m.film_add_label()}</label>
+		<div class="flex flex-wrap gap-2.5">
 			<input
 				id="film-title"
 				name="title"
-				class="{input} min-w-0 flex-[1_1_220px]"
+				class="{input} min-w-0 flex-[1_1_160px]"
 				maxlength="80"
 				required
 				value={values?.title ?? ''}
@@ -101,7 +126,7 @@
 			<button type="submit" class={secondaryButton}>{m.film_add()}</button>
 		</div>
 		{#if problem}
-			<p id="film-error" class="m-0 text-sm text-ink-error" role="alert">
+			<p id="film-error" class="m-0 text-body-s text-ink-error" role="alert">
 				{m.film_problem_title()}
 			</p>
 		{/if}

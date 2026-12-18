@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { RoomSession, realtimeUrl } from '#lib/sync/room-session.svelte.js';
 	import { expectedPosition } from '#lib/sync/playback.js';
 	import { compareFilms, fileFingerprint, type FilmPrint } from '#lib/sync/fingerprint.js';
@@ -10,6 +11,12 @@
 	import { formatPosition } from '#lib/time/format.js';
 	import { CallSession } from '#lib/call/call-session.svelte.js';
 	import CallTiles from '#lib/call/CallTiles.svelte';
+	import ChatPanel from '#lib/room/ChatPanel.svelte';
+	import FilmOverlay from '#lib/room/FilmOverlay.svelte';
+	import { subtitleUrl } from '#lib/sync/subtitles.js';
+	import { invalidateAll } from '$app/navigation';
+	import FilmPicker from '#lib/films/FilmPicker.svelte';
+	import type { Film } from '#lib/server/films.js';
 	import type { PageProps } from './$types';
 
 	const code = $derived(page.params.code ?? '');
@@ -52,12 +59,74 @@
 	}
 	let src = $state<string | null>(null);
 	let file: File | null = null;
+	/** A film streamed from this server (library or shared), when one is picked. */
+	let serverFilm: Film | null = null;
+
+	/** Plays a film from the server. Both sides get the same fingerprint for the same film. */
+	function pickServerFilm(film: Film) {
+		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		objectUrl = null;
+		file = null;
+		serverFilm = film;
+		src = `/films/${film.id}`;
+		override = false;
+	}
+
+	async function serverFingerprint(film: Film): Promise<string> {
+		const digest = await crypto.subtle.digest(
+			'SHA-256',
+			new TextEncoder().encode(`lamplight-film:${film.id}`)
+		);
+		const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+		return `${film.size}:${hex}`;
+	}
+
+	// A film your partner shares while you're in the room shows up without reloading.
+	onMount(() => {
+		if (data.kind !== 'private') return;
+		const events = new EventSource('/space/events');
+		events.addEventListener('message', () => void invalidateAll());
+		return () => events.close();
+	});
 	let override = $state(false);
 	let objectUrl: string | null = null;
 	let linkInput = $state('');
 	let video = $state<HTMLVideoElement | null>(null);
 	let duration = $state<number | null>(null);
 	let position = $state(0);
+	/** This person's own subtitles (a blob: URL), and whether they show. */
+	let subsUrl = $state<string | null>(null);
+	let subsOn = $state(true);
+	let subsError = $state(false);
+	let resumedAt = $state<number | null>(null);
+
+	async function pickSubtitles(event: Event) {
+		const picked = (event.currentTarget as HTMLInputElement).files?.[0];
+		(event.currentTarget as HTMLInputElement).value = '';
+		if (!picked) return;
+		const url = await subtitleUrl(picked).catch(() => null);
+		subsError = !url;
+		if (!url) return;
+		if (subsUrl) URL.revokeObjectURL(subsUrl);
+		subsUrl = url;
+		subsOn = true;
+	}
+
+	// Picture-in-picture for the partner's camera, mostly for phones (the film stays full width).
+	const pipSupported =
+		typeof document !== 'undefined' &&
+		(document.pictureInPictureEnabled ||
+			'webkitSupportsPresentationMode' in HTMLVideoElement.prototype);
+	async function startPip() {
+		const remote = document.querySelector<HTMLVideoElement>('video[data-remote-video]');
+		if (!remote) return;
+		if (document.pictureInPictureEnabled) {
+			await remote.requestPictureInPicture().catch(() => undefined);
+			return;
+		}
+		const safari = remote as unknown as { webkitSetPresentationMode?: (mode: string) => void };
+		safari.webkitSetPresentationMode?.('picture-in-picture');
+	}
 	let copied = $state(false);
 	let player = $state<HTMLElement | null>(null);
 	let fullscreen = $state(false);
@@ -111,6 +180,7 @@
 		const picked = (event.currentTarget as HTMLInputElement).files?.[0];
 		if (!picked) return;
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		serverFilm = null;
 		file = picked;
 		objectUrl = URL.createObjectURL(picked);
 		src = objectUrl;
@@ -122,6 +192,7 @@
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
 		objectUrl = null;
 		file = null;
+		serverFilm = null;
 		src = null;
 		duration = null;
 		override = false;
@@ -138,6 +209,7 @@
 		event.preventDefault();
 		if (!linkInput.trim()) return;
 		file = null;
+		serverFilm = null;
 		src = linkInput.trim();
 		override = false;
 	}
@@ -160,11 +232,24 @@
 		const base = { duration, ready: true, fingerprint: null, frames: null };
 		session.setMedia({ ...base, checking: true });
 		const [fingerprint, frames] = await Promise.all([
-			file ? fileFingerprint(file).catch(() => null) : Promise.resolve(null),
+			file
+				? fileFingerprint(file).catch(() => null)
+				: serverFilm
+					? serverFingerprint(serverFilm)
+					: Promise.resolve(null),
 			captureFramePrints(current, duration)
 		]);
 		if (src !== current) return; // the film changed while checking
 		session.setMedia({ ...base, checking: false, fingerprint, frames });
+		// The server no longer knows where this room was (it restarted): pick up where this
+		// device left off.
+		if (!session.anchor && session.status === 'connected') {
+			const saved = session.savedPosition(duration);
+			if (saved !== null && saved > 5 && saved < duration - 5) {
+				session.seek(saved);
+				resumedAt = saved;
+			}
+		}
 	}
 
 	$effect(() => {
@@ -185,6 +270,7 @@
 		call.stop();
 		session.disconnect();
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		if (subsUrl) URL.revokeObjectURL(subsUrl);
 	});
 
 	const playing = $derived(session.anchor?.playing ?? false);
@@ -264,7 +350,7 @@
 <main class="mx-auto flex max-w-6xl flex-col gap-8 px-5 pt-4 pb-24 sm:px-10">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div class="flex flex-col gap-1">
-			<h1 class="font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal">
+			<h1 class="text-display-l">
 				{m.room_title()}
 			</h1>
 			<p class="text-sm text-ink-3">{code}</p>
@@ -437,6 +523,15 @@
 					{m.call_end()}
 				</button>
 			{/if}
+			{#if pipSupported && Object.keys(call.remoteStreams).length}
+				<button
+					type="button"
+					class="min-h-11 rounded-full border-[1.5px] border-line-strong px-4 font-semibold"
+					onclick={() => void startPip()}
+				>
+					{m.pip_start()}
+				</button>
+			{/if}
 			{#if callText}
 				<span
 					class="text-sm {call.status === 'failed' || call.status === 'denied'
@@ -460,8 +555,20 @@
 				class="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
 				aria-labelledby="film-title"
 			>
-				<h2 id="film-title" class="font-display text-2xl font-normal">{m.room_film_title()}</h2>
+				<h2 id="film-title" class="text-heading-m">{m.room_film_title()}</h2>
 				<p class="text-ink-2">{m.room_film_hint()}</p>
+				{#if data.kind === 'private'}
+					<FilmPicker
+						library={data.library}
+						shared={data.shared}
+						usage={data.usage}
+						quota={data.quota}
+						myId={data.myId}
+						partnerName={data.partnerName}
+						onPick={pickServerFilm}
+					/>
+					<h3 class="m-0 pt-2 text-label-m">{m.room_or()}</h3>
+				{/if}
 				<div class="flex flex-col gap-2">
 					<span class="text-sm font-semibold" id="film-file-label">{m.room_film_file()}</span>
 					<input
@@ -524,6 +631,7 @@
 					role="presentation"
 				>
 					<CallTiles {call} youLabel={m.call_you()} {names} moveLabel={m.call_move()} />
+					<FilmOverlay {session} />
 					{#if bufferText}
 						<p
 							class="absolute inset-x-0 bottom-0 z-10 m-0 bg-black/60 px-4 py-2 text-center text-sm"
@@ -539,7 +647,17 @@
 						playsinline
 						preload="auto"
 						onloadedmetadata={() => void checkFilm()}
-					></video>
+					>
+						{#if subsUrl && subsOn}
+							<track
+								kind="subtitles"
+								src={subsUrl}
+								srclang={getLocale()}
+								label={m.subs_add()}
+								default
+							/>
+						{/if}
+					</video>
 					{#if session.needsTap}
 						<button
 							type="button"
@@ -604,9 +722,33 @@
 								? m.sync_catching()
 								: m.sync_waiting()}
 					</span>
+					<input
+						id="subs-file"
+						type="file"
+						accept=".srt,.vtt,text/vtt"
+						class="peer sr-only"
+						onchange={(e) => void pickSubtitles(e)}
+					/>
+					<label
+						for="subs-file"
+						class="ml-auto cursor-pointer rounded-full border-[1.5px] border-[var(--color-border-on-band)] px-4 py-2 text-sm font-semibold text-on-band peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-[var(--color-border-focus)]"
+						title={m.subs_hint()}
+					>
+						{subsUrl ? m.subs_change() : m.subs_add()}
+					</label>
+					{#if subsUrl}
+						<button
+							type="button"
+							class="rounded-full border-[1.5px] border-[var(--color-border-on-band)] px-4 py-2 text-sm font-semibold text-on-band"
+							aria-pressed={subsOn}
+							onclick={() => (subsOn = !subsOn)}
+						>
+							{subsOn ? m.subs_off() : m.subs_on()}
+						</button>
+					{/if}
 					<button
 						type="button"
-						class="ml-auto rounded-full border-[1.5px] border-[var(--color-border-on-band)] px-4 py-2 text-sm font-semibold text-on-band"
+						class="rounded-full border-[1.5px] border-[var(--color-border-on-band)] px-4 py-2 text-sm font-semibold text-on-band"
 						onclick={changeFilm}
 					>
 						{m.room_film_change()}
@@ -638,6 +780,12 @@
 					</button>
 				</div>
 			</section>
+			{#if subsError || resumedAt !== null}
+				<p class="m-0 text-body-s {subsError ? 'text-ink-error' : 'text-ink-3'}" role="status">
+					{subsError ? m.subs_bad() : m.resume_note({ pos: formatPosition(resumedAt ?? 0) })}
+				</p>
+			{/if}
 		{/if}
+		<ChatPanel {session} />
 	{/if}
 </main>

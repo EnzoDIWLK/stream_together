@@ -11,6 +11,15 @@ services:
       ORIGIN: https://${DOMAIN}
       DATABASE_PATH: /app/data/lamplight.db
       ROOM_TICKET_SECRET: ${ROOM_TICKET_SECRET}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      # Who may upload films to the library (comma-separated emails of existing accounts).
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      MAX_FILM_GB: ${MAX_FILM_GB:-20}
+      COUPLE_QUOTA_GB: ${COUPLE_QUOTA_GB:-20}
+      # Behind Caddy: read the visitor's address from X-Forwarded-For, or every visitor would
+      # share Caddy's address and the sign-in limits would lock everyone out together.
+      ADDRESS_HEADER: X-Forwarded-For
+      XFF_DEPTH: '1'
     volumes:
       - lamplight_data:/app/data
     expose: ['3000']

@@ -4,7 +4,7 @@ import { couple, signUp } from './e2e-helpers';
 test('sign up, invite your partner, and share a space', async ({ browser }) => {
 	const stamp = Date.now();
 	const enzo = await (await browser.newContext()).newPage();
-	const lin = await (await browser.newContext()).newPage();
+	const vicky = await (await browser.newContext()).newPage();
 
 	await enzo.goto('/signup');
 	await enzo.getByLabel('Your first name').fill('Enzo');
@@ -19,18 +19,18 @@ test('sign up, invite your partner, and share a space', async ({ browser }) => {
 	const link = await enzo.getByLabel('Invite your partner').inputValue();
 	expect(link).toMatch(/\/join\/[\w-]+$/);
 
-	await lin.goto(link);
-	await expect(lin.getByRole('heading', { name: "Join Enzo's space" })).toBeVisible();
-	await lin.getByRole('link', { name: 'Create my account' }).click();
-	await lin.getByLabel('Your first name').fill('Lin');
-	await lin.getByLabel('Email').fill(`lin-${stamp}@example.cn`);
-	await lin.getByLabel('Password').fill('another long secret');
-	await lin.getByLabel('Your time zone').selectOption('Asia/Shanghai');
-	await lin.getByRole('button', { name: 'Create my account' }).click();
-	await expect(lin.getByText('You and Enzo share this space.')).toBeVisible();
+	await vicky.goto(link);
+	await expect(vicky.getByRole('heading', { name: "Join Enzo's space" })).toBeVisible();
+	await vicky.getByRole('link', { name: 'Create my account' }).click();
+	await vicky.getByLabel('Your first name').fill('Vicky');
+	await vicky.getByLabel('Email').fill(`vicky-${stamp}@example.cn`);
+	await vicky.getByLabel('Password').fill('another long secret');
+	await vicky.getByLabel('Your time zone').selectOption('Asia/Shanghai');
+	await vicky.getByRole('button', { name: 'Create my account' }).click();
+	await expect(vicky.getByText('You and Enzo share this space.')).toBeVisible();
 
 	await enzo.reload();
-	await expect(enzo.getByText('You and Lin share this space.')).toBeVisible();
+	await expect(enzo.getByText('You and Vicky share this space.')).toBeVisible();
 });
 
 test('a wrong password is refused with a clear message', async ({ page }) => {
@@ -53,8 +53,8 @@ test('someone who already has an account can paste the invite link in their spac
 	await sam.getByRole('button', { name: 'Join their space' }).click();
 	await expect(sam.getByText("That isn't an invite link.", { exact: false })).toBeVisible();
 
-	const { enzo, lin } = await couple(browser);
+	const { enzo, vicky } = await couple(browser);
 	await enzo.goto('/space');
-	await expect(enzo.getByText('You and Lin share this space.')).toBeVisible();
-	await expect(lin.getByText('You and Enzo share this space.')).toBeVisible();
+	await expect(enzo.getByText('You and Vicky share this space.')).toBeVisible();
+	await expect(vicky.getByText('You and Enzo share this space.')).toBeVisible();
 });

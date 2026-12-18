@@ -10,12 +10,12 @@ async function openPrivateRoom(page: Page) {
 }
 
 test('the two people of a space meet in their movie room', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
+	const { enzo, vicky } = await couple(browser);
 	await openPrivateRoom(enzo);
-	await openPrivateRoom(lin);
-	await expect(lin).toHaveURL(enzo.url());
-	await expect(lin.getByText('Here: Enzo')).toBeVisible();
-	await expect(enzo.getByText('Here: Lin')).toBeVisible();
+	await openPrivateRoom(vicky);
+	await expect(vicky).toHaveURL(enzo.url());
+	await expect(vicky.getByText('Here: Enzo')).toBeVisible();
+	await expect(enzo.getByText('Here: Vicky')).toBeVisible();
 });
 
 test('someone else cannot open the room, even with its link', async ({ browser }) => {
@@ -45,20 +45,20 @@ test('the video call works both ways and ends for both (fake camera)', async ({
 }) => {
 	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
 	test.setTimeout(120_000);
-	const { enzo, lin } = await couple(browser);
+	const { enzo, vicky } = await couple(browser);
 	await openPrivateRoom(enzo);
-	await openPrivateRoom(lin);
-	await expect(enzo.getByText('Here: Lin')).toBeVisible();
+	await openPrivateRoom(vicky);
+	await expect(enzo.getByText('Here: Vicky')).toBeVisible();
 
 	await enzo.getByRole('button', { name: 'Start video call' }).click();
 	await expect(enzo.getByRole('button', { name: 'End call' })).toBeVisible();
 
-	// Lin hasn't turned her camera on, but Enzo's picture reaches her.
-	await expect(lin.locator('figcaption', { hasText: 'Enzo' })).toBeVisible({ timeout: 20_000 });
+	// Vicky hasn't turned her camera on, but Enzo's picture reaches her.
+	await expect(vicky.locator('figcaption', { hasText: 'Enzo' })).toBeVisible({ timeout: 20_000 });
 	await expect
 		.poll(
 			() =>
-				lin
+				vicky
 					.locator('figure video')
 					.first()
 					.evaluate((v: HTMLVideoElement) => v.videoWidth),
@@ -68,13 +68,13 @@ test('the video call works both ways and ends for both (fake camera)', async ({
 		)
 		.toBeGreaterThan(0);
 
-	// Receiving only, Lin still sees the button to turn her own camera on.
-	await lin.getByRole('button', { name: 'Start video call' }).click();
-	await expect(lin.getByRole('button', { name: 'End call' })).toBeVisible();
-	await expect(enzo.locator('figcaption', { hasText: 'Lin' })).toBeVisible({ timeout: 20_000 });
+	// Receiving only, Vicky still sees the button to turn her own camera on.
+	await vicky.getByRole('button', { name: 'Start video call' }).click();
+	await expect(vicky.getByRole('button', { name: 'End call' })).toBeVisible();
+	await expect(enzo.locator('figcaption', { hasText: 'Vicky' })).toBeVisible({ timeout: 20_000 });
 
 	await enzo.getByRole('button', { name: 'End call' }).click();
-	await expect(lin.getByText('Enzo ended the call')).toBeVisible();
-	await expect(lin.getByRole('button', { name: 'Start video call' })).toBeVisible();
-	await expect(lin.locator('figure video')).toHaveCount(0);
+	await expect(vicky.getByText('Enzo ended the call')).toBeVisible();
+	await expect(vicky.getByRole('button', { name: 'Start video call' })).toBeVisible();
+	await expect(vicky.locator('figure video')).toHaveCount(0);
 });

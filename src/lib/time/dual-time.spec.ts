@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	formatHour,
 	hoursAhead,
+	localHour,
 	localTime,
+	partOfDay,
+	toLocalInput,
 	sharedHours,
 	sharedHoursAround,
 	utcOffsetMinutes,
@@ -93,5 +96,22 @@ describe('zonedTimeToUtc', () => {
 	});
 	it('rejects unreadable values', () => {
 		expect(zonedTimeToUtc('tomorrow', 'UTC')).toBeNull();
+	});
+});
+
+describe('localHour and partOfDay', () => {
+	it('reads the local hour and names the time of day', () => {
+		expect(localHour(winter, 'Asia/Shanghai')).toBeCloseTo(19 + 40 / 60);
+		expect(partOfDay(12.5)).toBe('lunchtime');
+		expect(partOfDay(19.6)).toBe('evening');
+		expect(partOfDay(2)).toBe('night');
+	});
+});
+
+describe('toLocalInput', () => {
+	it('is the inverse of zonedTimeToUtc', () => {
+		const at = zonedTimeToUtc('2027-03-28T12:00', 'Europe/Paris') ?? 0;
+		expect(toLocalInput(at, 'Europe/Paris')).toBe('2027-03-28T12:00');
+		expect(toLocalInput(at, 'Asia/Shanghai')).toBe('2027-03-28T18:00');
 	});
 });

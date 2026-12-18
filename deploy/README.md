@@ -29,7 +29,8 @@ when a direct connection is impossible, the video call (about 1–2 Mbit/s per d
 
 ## Backups
 
-Accounts and couple data are one SQLite file in the `lamplight_data` volume. Back it up daily,
+Accounts and couple data are one SQLite file in the `lamplight_data` volume; uploaded films are in
+its `media` folder (large, and easy to upload again, so you may leave them out). Back the database up daily,
 for example with a cron job that copies it safely while the site runs:
 
 ```sh

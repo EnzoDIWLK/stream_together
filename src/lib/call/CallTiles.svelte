@@ -159,6 +159,7 @@
 			>
 				<video
 					{@attach playStream(stream)}
+					data-remote-video
 					class="pointer-events-none aspect-[4/3] w-full object-cover"
 					autoplay
 					playsinline
