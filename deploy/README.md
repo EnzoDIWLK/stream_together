@@ -20,7 +20,7 @@ when a direct connection is impossible, the video call (about 1–2 Mbit/s per d
 
    ```sh
    cd deploy
-   cp .env.example .env    # set DOMAIN, PUBLIC_IP and TURN_SECRET (openssl rand -hex 32)
+   cp .env.example .env    # set DOMAIN, PUBLIC_IP, TURN_SECRET and ROOM_TICKET_SECRET (openssl rand -hex 32 each)
    docker compose --env-file .env up -d --build
    ```
 

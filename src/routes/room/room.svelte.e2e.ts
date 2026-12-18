@@ -1,45 +1,43 @@
 import { expect, test } from '@playwright/test';
+import { couple, signUp } from '../e2e-helpers';
 
-test('two people in the same room see each other', async ({ browser }) => {
-	const code = `e2e-${Date.now()}`;
-	const enzo = await (await browser.newContext()).newPage();
-	const lin = await (await browser.newContext()).newPage();
-
-	await enzo.goto(`/room/${code}`);
-	await enzo.getByLabel('Your name').fill('Enzo');
-	await enzo.getByRole('button', { name: 'Enter the room' }).click();
-	await expect(enzo.getByText('Waiting for your partner to join')).toBeVisible();
-
-	await lin.goto(`/room/${code}`);
-	await lin.getByLabel('Your name').fill('Lin');
-	await lin.getByRole('button', { name: 'Enter the room' }).click();
-
+test('the two people of a space meet in their movie room', async ({ browser }) => {
+	const { enzo, lin } = await couple(browser);
+	await enzo.goto('/room');
+	await expect(enzo).toHaveURL(/\/room\/[a-z]+-[a-z]+-[a-z2-9]{8}$/);
+	await lin.goto('/room');
+	await expect(lin).toHaveURL(enzo.url());
 	await expect(lin.getByText('Enzo is here')).toBeVisible();
 	await expect(enzo.getByText('Lin is here')).toBeVisible();
 });
 
-test('the room page lets you start a new room', async ({ page }) => {
-	await page.goto('/room');
-	await page.getByRole('button', { name: 'Start a new room' }).click();
-	await expect(page).toHaveURL(/\/room\/[a-z]+-[a-z]+-[a-z2-9]{8}$/);
+test('someone else cannot open the room, even with its link', async ({ browser }) => {
+	const { enzo } = await couple(browser);
+	await enzo.goto('/room');
+	const roomUrl = enzo.url();
+	const stranger = await signUp(browser, 'Sam', `sam-${Date.now()}@example.com`);
+	await stranger.goto(roomUrl);
+	await expect(
+		stranger.getByText('This movie room belongs to another space.', { exact: false })
+	).toBeVisible();
+	const ticket = await stranger.request.get(`${new URL(roomUrl).pathname}/ticket`);
+	expect(ticket.status()).toBe(403);
 });
 
-test('the video call reaches the partner (fake camera)', async ({ browser, browserName }) => {
-	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
-	test.setTimeout(90_000);
-	const code = `call-${Date.now()}`;
-	const contextOptions = { permissions: ['camera', 'microphone'] };
-	const enzo = await (await browser.newContext(contextOptions)).newPage();
-	const lin = await (await browser.newContext(contextOptions)).newPage();
+test('signed-out visitors are sent to sign in', async ({ page }) => {
+	await page.goto('/room');
+	await expect(page).toHaveURL(/\/signin\?next=%2Froom$/);
+});
 
-	for (const [page, name] of [
-		[enzo, 'Enzo'],
-		[lin, 'Lin']
-	] as const) {
-		await page.goto(`/room/${code}`);
-		await page.getByLabel('Your name').fill(name);
-		await page.getByRole('button', { name: 'Enter the room' }).click();
-	}
+test('the video call works both ways and ends for both (fake camera)', async ({
+	browser,
+	browserName
+}) => {
+	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	test.setTimeout(120_000);
+	const { enzo, lin } = await couple(browser);
+	await enzo.goto('/room');
+	await lin.goto('/room');
 	await expect(enzo.getByText('Lin is here')).toBeVisible();
 
 	await enzo.getByRole('button', { name: 'Start video call' }).click();
@@ -54,16 +52,17 @@ test('the video call reaches the partner (fake camera)', async ({ browser, brows
 					.locator('figure video')
 					.first()
 					.evaluate((v: HTMLVideoElement) => v.videoWidth),
-			{ timeout: 20_000 }
+			{
+				timeout: 20_000
+			}
 		)
 		.toBeGreaterThan(0);
 
 	// Receiving only, Lin still sees the button to turn her own camera on.
-	// Then she joins with her camera, and Enzo hangs up: the call ends on both sides.
 	await lin.getByRole('button', { name: 'Start video call' }).click();
 	await expect(lin.getByRole('button', { name: 'End call' })).toBeVisible();
-	// Lin's picture now reaches Enzo too.
 	await expect(enzo.locator('figcaption', { hasText: 'Lin' })).toBeVisible({ timeout: 20_000 });
+
 	await enzo.getByRole('button', { name: 'End call' }).click();
 	await expect(lin.getByText('Enzo ended the call')).toBeVisible();
 	await expect(lin.getByRole('button', { name: 'Start video call' })).toBeVisible();

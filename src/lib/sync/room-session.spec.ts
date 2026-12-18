@@ -1,5 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { startRealtimeServer, type RealtimeServer } from '../../../realtime/server';
+import { createTicket } from '../../../realtime/ticket';
+
+const SECRET = 'test-secret';
+const start = () =>
+	startRealtimeServer(0, Date.now, { stun: [], turn: [], secret: null, ttlSeconds: 0 }, SECRET);
 import { RoomSession } from './room-session.svelte';
 
 /** Just enough of <video> for the session: position, play/pause, and when each happened. */
@@ -51,15 +56,27 @@ async function join(room: string, name: string) {
 	const session = new RoomSession();
 	const video = new FakeVideo();
 	sessions.push(session);
-	session.connect(`ws://127.0.0.1:${server.port}`, room, name);
+	session.connect(`ws://127.0.0.1:${server.port}`, room, () =>
+		Promise.resolve(createTicket({ room, user: name, name }, SECRET))
+	);
 	session.attach(video as unknown as HTMLVideoElement);
 	await until(() => session.status === 'connected' && session.clock !== null);
 	return { session, video };
 }
 
 describe('RoomSession with a real realtime server', () => {
+	it('stops, without retrying, when the site gives no ticket', async () => {
+		server = await start();
+		const session = new RoomSession();
+		sessions.push(session);
+		session.connect(`ws://127.0.0.1:${server.port}`, 'locked-room', () => Promise.resolve(null));
+		await until(() => session.status === 'denied');
+		await wait(1_500);
+		expect(session.status).toBe('denied');
+	});
+
 	it('starts and pauses both films together, on the same frame', async () => {
-		server = await startRealtimeServer(0);
+		server = await start();
 		const enzo = await join('sync-test', 'Enzo');
 		const lin = await join('sync-test', 'Lin');
 		await until(() => enzo.session.partner?.name === 'Lin');
@@ -82,7 +99,7 @@ describe('RoomSession with a real realtime server', () => {
 	});
 
 	it('pauses both when one video stalls, and resumes both when it recovers', async () => {
-		server = await startRealtimeServer(0);
+		server = await start();
 		const enzo = await join('stall-test', 'Enzo');
 		const lin = await join('stall-test', 'Lin');
 		await until(() => enzo.session.partner !== null);
@@ -107,7 +124,7 @@ describe('RoomSession with a real realtime server', () => {
 	});
 
 	it('ignores a short hiccup', async () => {
-		server = await startRealtimeServer(0);
+		server = await start();
 		const enzo = await join('hiccup-test', 'Enzo');
 		await join('hiccup-test', 'Lin');
 		enzo.session.play();
@@ -122,7 +139,7 @@ describe('RoomSession with a real realtime server', () => {
 	});
 
 	it('tells each side about the other side’s film', async () => {
-		server = await startRealtimeServer(0);
+		server = await start();
 		const enzo = await join('media-test', 'Enzo');
 		const lin = await join('media-test', 'Lin');
 		await until(() => lin.session.partner !== null);

@@ -11,13 +11,6 @@
 	"nav_room": "Movie room",
 	"home_cta": "Open the movie room",
 	"room_title": "Movie room",
-	"room_intro": "Start a room and send the link to your partner, or join the one they sent you.",
-	"room_create": "Start a new room",
-	"room_join_label": "Room link or code",
-	"room_join": "Join room",
-	"room_join_error": "That doesn't look like a room code. Paste the whole link your partner sent.",
-	"room_name_label": "Your name",
-	"room_enter": "Enter the room",
 	"room_copy_link": "Copy room link",
 	"room_copied": "Link copied",
 	"room_film_title": "Choose the film",
@@ -122,5 +115,10 @@
 	"space_paste_label": "Got a link from your partner? Paste it here",
 	"space_paste_hint": "The whole invite link, or just the code at its end.",
 	"space_paste_submit": "Join their space",
-	"space_paste_invalid": "That isn't an invite link. Paste the whole link your partner sent, starting with https://."
+	"space_paste_invalid": "That isn't an invite link. Paste the whole link your partner sent, starting with https://.",
+	"room_not_yours": "This movie room belongs to another space. Open yours from Your space.",
+	"status_denied": "You can't enter this room. Open your movie room from Your space.",
+	"status_replaced": "This room is open in another tab or window.",
+	"room_use_here": "Use it here instead",
+	"room_partner_not_joined": "Your partner hasn't joined your space yet. Invite them from Your space to watch together."
 }
