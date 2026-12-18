@@ -57,7 +57,8 @@ test('a partner shares a film and the other sees it without reloading', async ({
 		buffer: FAKE_FILM
 	});
 	await enzo.getByRole('button', { name: 'Send to Vicky' }).click();
-	await expect(vicky.getByRole('button', { name: 'Watch our film' })).toBeVisible();
+	// With no title typed, the file name is the title.
+	await expect(vicky.getByRole('button', { name: 'Watch our-film' })).toBeVisible();
 	await expect(vicky.getByText('Sent by Enzo', { exact: false })).toBeVisible();
 });
 
