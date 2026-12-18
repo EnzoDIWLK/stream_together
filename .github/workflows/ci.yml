@@ -69,9 +69,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the production image
         run: docker build -t lamplight:ci .
+      - name: The realtime service refuses to start without its secret
+        run: |
+          if docker run --rm lamplight:ci node --experimental-strip-types realtime/server.ts; then
+            echo "Started without ROOM_TICKET_SECRET"; exit 1
+          fi
       - name: Start the realtime service from the image and check it answers
         run: |
-          docker run -d --name rt -p 8787:8787 -e PORT=8787 lamplight:ci node --experimental-strip-types realtime/server.ts
+          docker run -d --name rt -p 8787:8787 -e PORT=8787 -e ROOM_TICKET_SECRET=ci-only-secret \
+            lamplight:ci node --experimental-strip-types realtime/server.ts
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8787/health && exit 0; sleep 1; done
           docker logs rt; exit 1
 
