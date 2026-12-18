@@ -1,0 +1,11 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"site_name": "Lamplight",
+	"hero_title": "两个时钟，一张沙发。",
+	"hero_body": "只属于你们两个人的空间：同步看电影，边看边见到对方，随时看到彼此的时间，倒数下一次相聚的日子。",
+	"coming_soon": "我们正在搭建中，电影房间最先上线。",
+	"clock_here": "图卢兹",
+	"clock_there": "北京",
+	"hours_ahead": "快 {hours} 小时",
+	"language": "语言"
+}
