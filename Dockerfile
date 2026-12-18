@@ -14,7 +14,9 @@ ENV NODE_ENV=production
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
-COPY --from=build /app/realtime/server.ts ./realtime/server.ts
+# The whole realtime folder (server.ts imports ticket.ts and rooms.ts), without its tests.
+COPY --from=build /app/realtime ./realtime
+RUN rm -f realtime/*.spec.ts
 # Accounts and couple data (SQLite) live here; mount a volume on it.
 RUN mkdir -p /app/data && chown node:node /app/data
 ENV DATABASE_PATH=/app/data/lamplight.db

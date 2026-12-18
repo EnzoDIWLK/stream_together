@@ -28,6 +28,8 @@ test('plans, the visit countdown and the watch list are shared by both', async (
 
 test('a plan without a name is refused with a reason', async ({ browser }) => {
 	const { enzo } = await couple(browser);
+	// couple() leaves Enzo on the invite page.
+	await enzo.goto('/space');
 	await enzo.getByLabel('When').fill('2030-01-24T15:40');
 	await enzo.getByRole('button', { name: 'Add plan' }).click();
 	await expect(enzo.getByText('Give the plan a name', { exact: false })).toBeVisible();
