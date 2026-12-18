@@ -45,5 +45,7 @@
 	"film_same_film": "Same film in a different file. The timing should still match.",
 	"film_different": "These aren't the same film: the pictures don't match at the same moments. Open the same film to play.",
 	"film_unknown": "Same length, but the pictures couldn't be compared (the video link doesn't allow it).",
-	"play_anyway": "Play anyway"
+	"play_anyway": "Play anyway",
+	"room_film_choose": "Choose a file",
+	"room_film_change": "Change film"
 }

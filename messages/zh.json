@@ -45,5 +45,7 @@
 	"film_same_film": "同一部电影，但文件不同，进度应该仍然一致。",
 	"film_different": "这不是同一部电影：同一时间点的画面不一致。请打开同一部电影后再播放。",
 	"film_unknown": "长度相同，但无法比较画面（该视频链接不允许）。",
-	"play_anyway": "仍然播放"
+	"play_anyway": "仍然播放",
+	"room_film_choose": "选择文件",
+	"room_film_change": "更换电影"
 }

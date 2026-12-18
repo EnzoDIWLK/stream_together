@@ -66,6 +66,23 @@
 		override = false;
 	}
 
+	/** Goes back to the film chooser and tells the partner this side has no film open. */
+	function changeFilm() {
+		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		objectUrl = null;
+		file = null;
+		src = null;
+		duration = null;
+		override = false;
+		session.setMedia({
+			duration: null,
+			ready: false,
+			checking: false,
+			fingerprint: null,
+			frames: null
+		});
+	}
+
 	function useLink(event: SubmitEvent) {
 		event.preventDefault();
 		if (!linkInput.trim()) return;
@@ -226,6 +243,15 @@
 								{m.play_anyway()}
 							</button>
 						{/if}
+						{#if src}
+							<button
+								type="button"
+								class="rounded-full bg-inverse px-4 py-2 font-semibold text-on-inverse"
+								onclick={changeFilm}
+							>
+								{m.room_film_change()}
+							</button>
+						{/if}
 					</span>
 				{/if}
 				{#if session.clock}
@@ -243,10 +269,36 @@
 			>
 				<h2 id="film-title" class="font-display text-2xl font-normal">{m.room_film_title()}</h2>
 				<p class="text-ink-2">{m.room_film_hint()}</p>
-				<label class="flex flex-col gap-2 text-sm font-semibold">
-					{m.room_film_file()}
-					<input type="file" accept="video/*" class="text-base font-normal" onchange={pickFile} />
-				</label>
+				<div class="flex flex-col gap-2">
+					<span class="text-sm font-semibold" id="film-file-label">{m.room_film_file()}</span>
+					<input
+						id="film-file"
+						type="file"
+						accept="video/*"
+						class="peer sr-only"
+						aria-labelledby="film-file-label film-file-button"
+						onchange={pickFile}
+					/>
+					<label
+						id="film-file-button"
+						for="film-file"
+						class="inline-flex min-h-12 cursor-pointer items-center gap-2 self-start rounded-full bg-inverse px-6 font-semibold text-on-inverse peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-[var(--color-border-focus)]"
+					>
+						<svg
+							width="18"
+							height="18"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							aria-hidden="true"
+						>
+							<path d="M12 5v14M5 12h14" />
+						</svg>
+						{m.room_film_choose()}
+					</label>
+				</div>
 				<form class="flex flex-col gap-2" onsubmit={useLink}>
 					<label for="film-url" class="text-sm font-semibold">{m.room_film_url()}</label>
 					<div class="flex flex-wrap gap-3">
@@ -342,6 +394,13 @@
 								? m.sync_catching()
 								: m.sync_waiting()}
 					</span>
+					<button
+						type="button"
+						class="ml-auto rounded-full border-[1.5px] border-[var(--color-border-on-band)] px-4 py-2 text-sm font-semibold text-on-band"
+						onclick={changeFilm}
+					>
+						{m.room_film_change()}
+					</button>
 				</div>
 			</section>
 		{/if}
