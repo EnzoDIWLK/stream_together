@@ -85,6 +85,9 @@ const MIGRATIONS: string[] = [
 		updated_at INTEGER NOT NULL,
 		PRIMARY KEY (film_id, user_id)
 	);
+	`,
+	`
+	ALTER TABLE users ADD COLUMN sky TEXT NOT NULL DEFAULT 'simple' CHECK (sky IN ('simple', 'real'));
 	`
 ];
 

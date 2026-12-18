@@ -136,6 +136,40 @@
 		</div>
 	</form>
 
+	<form method="POST" action="?/sky" class={card} use:enhance={keep()}>
+		<h2 class="m-0 text-heading-m">{m.settings_sky_title()}</h2>
+		<p class="m-0 text-body-m text-ink-2">{m.settings_sky_hint()}</p>
+		<fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
+			<legend class="sr-only">{m.settings_sky_title()}</legend>
+			<label class="flex items-start gap-3">
+				<input
+					type="radio"
+					name="sky"
+					value="simple"
+					class="mt-1.5"
+					checked={data.sky !== 'real'}
+				/>
+				<span class="flex flex-col">
+					<span class="text-label-m">{m.settings_sky_simple()}</span>
+					<span class="text-body-s text-ink-3">{m.settings_sky_simple_hint()}</span>
+				</span>
+			</label>
+			<label class="flex items-start gap-3">
+				<input type="radio" name="sky" value="real" class="mt-1.5" checked={data.sky === 'real'} />
+				<span class="flex flex-col">
+					<span class="text-label-m">{m.settings_sky_real()}</span>
+					<span class="text-body-s text-ink-3">{m.settings_sky_real_hint()}</span>
+				</span>
+			</label>
+		</fieldset>
+		<div class="flex flex-wrap items-center gap-4">
+			<button type="submit" class={secondaryButton}>{m.settings_sky_save()}</button>
+			{#if form && 'skySaved' in form}
+				<p class="m-0 text-ink-success" role="status">{m.settings_sky_saved()}</p>
+			{/if}
+		</div>
+	</form>
+
 	<form method="POST" action="?/password" class={card} use:enhance novalidate>
 		<h2 class="m-0 text-heading-m">{m.settings_password_title()}</h2>
 		<Field id="current" label={m.settings_password_current()} error={passwordError}>

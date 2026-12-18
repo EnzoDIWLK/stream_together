@@ -11,6 +11,8 @@ import {
 	deleteAccount,
 	IMPORT_MAX_BYTES,
 	importData,
+	setSkyMode,
+	skyMode,
 	updateProfile
 } from '#lib/server/settings.js';
 import { spaceChanged } from '#lib/server/space-events.js';
@@ -26,6 +28,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	return {
 		me: { name: space.me.name, email: user.email, timeZone: space.me.timeZone },
 		partnerName: space.partner?.name ?? null,
+		sky: skyMode(db(), user.id),
 		timeZones: Intl.supportedValuesOf('timeZone')
 	};
 };
@@ -40,6 +43,17 @@ export const actions: Actions = {
 		const space = getSpace(db(), user.id);
 		if (space) spaceChanged(space.id);
 		return { profileSaved: true };
+	},
+
+	/** How the windows draw the sun and moon. */
+	sky: async ({ locals, url, request }) => {
+		const user = requireUser(locals, url);
+		setSkyMode(
+			db(),
+			user.id,
+			field(await request.formData(), 'sky') === 'real' ? 'real' : 'simple'
+		);
+		return { skySaved: true };
 	},
 
 	password: async ({ locals, url, request, cookies }) => {

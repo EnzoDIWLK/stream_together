@@ -3,6 +3,7 @@ import { transaction, type Db } from './db';
 import { hashPassword, verifyPassword } from './password';
 import { hashToken, newId } from './tokens';
 import { setReview } from './together';
+import type { SkyMode } from '#lib/time/sun.js';
 
 /** Account settings: profile, password, data export and deleting the account. */
 
@@ -314,4 +315,18 @@ export function importData(
 		}
 	});
 	return result;
+}
+
+/** How this person's windows draw the sun: simple 6:00–18:00, or real sunrise and sunset. */
+export function skyMode(db: Db, userId: string): SkyMode {
+	const row = db.prepare('SELECT sky FROM users WHERE id = ?').get(userId) as
+		{ sky: SkyMode } | undefined;
+	return row?.sky === 'real' ? 'real' : 'simple';
+}
+
+export function setSkyMode(db: Db, userId: string, mode: SkyMode) {
+	db.prepare('UPDATE users SET sky = ? WHERE id = ?').run(
+		mode === 'real' ? 'real' : 'simple',
+		userId
+	);
 }

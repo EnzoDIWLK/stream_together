@@ -76,7 +76,7 @@
 				<Window
 					{now}
 					timeZone={there}
-					who={m.hero_lin_beijing()}
+					who={m.hero_vicky_beijing()}
 					extra={differenceLabel(now, here, there)}
 				/>
 			</div>
@@ -117,7 +117,7 @@
 			>
 				<div class="relative aspect-[620/349] w-full overflow-hidden rounded-lg">
 					<img src={filmUrl} alt="" class="absolute inset-0 size-full max-w-none" />
-					{#each [[m.band_tile_you, 'bg-[#9cb094]', '4.01%'], [m.band_tile_lin, 'bg-[#e8baa8]', '32.66%']] as const as [label, color, top] (top)}
+					{#each [[m.band_tile_you, 'bg-[#9cb094]', '4.01%'], [m.band_tile_vicky, 'bg-[#e8baa8]', '32.66%']] as const as [label, color, top] (top)}
 						<span
 							class="absolute left-[78.39%] grid h-[25.79%] w-[19.35%] place-items-center rounded-md border-2 border-[#f5f0e5] {color} font-display text-[clamp(14px,3.4vw,26px)] text-[#332921]"
 							style:top

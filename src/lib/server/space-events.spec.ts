@@ -41,12 +41,12 @@ describe('space events', () => {
 			return r.userId;
 		};
 		const enzo = await make('enzo');
-		const lin = await make('lin');
-		const linPage = vi.fn();
-		onUserChange(lin, linPage);
+		const vicky = await make('vicky');
+		const vickyPage = vi.fn();
+		onUserChange(vicky, vickyPage);
 		const invite = createInvite(db, enzo);
-		if (!invite || !acceptInvite(db, lin, invite.code).ok) throw new Error('join failed');
+		if (!invite || !acceptInvite(db, vicky, invite.code).ok) throw new Error('join failed');
 		spaceChanged(getSpace(db, enzo)?.id ?? '', db);
-		expect(linPage).toHaveBeenCalledOnce();
+		expect(vickyPage).toHaveBeenCalledOnce();
 	});
 });

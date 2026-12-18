@@ -5,7 +5,6 @@ import {
 	localHour,
 	localTime,
 	partOfDay,
-	skyFor,
 	toLocalInput,
 	sharedHours,
 	sharedHoursAround,
@@ -100,15 +99,12 @@ describe('zonedTimeToUtc', () => {
 	});
 });
 
-describe('localHour, partOfDay and skyFor', () => {
+describe('localHour and partOfDay', () => {
 	it('reads the local hour and names the time of day', () => {
 		expect(localHour(winter, 'Asia/Shanghai')).toBeCloseTo(19 + 40 / 60);
 		expect(partOfDay(12.5)).toBe('lunchtime');
 		expect(partOfDay(19.6)).toBe('evening');
 		expect(partOfDay(2)).toBe('night');
-		expect(skyFor(12)).toBe('day');
-		expect(skyFor(19.6)).toBe('evening');
-		expect(skyFor(23)).toBe('night');
 	});
 });
 

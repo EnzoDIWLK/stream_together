@@ -1,10 +1,10 @@
 <script lang="ts">
-	import dayUrl from '#lib/assets/figma/sky-day.svg';
-	import eveningUrl from '#lib/assets/figma/sky-evening.svg';
-	import nightUrl from '#lib/assets/figma/sky-night.svg';
+	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { localHour, localTime, partOfDay, skyFor } from '#lib/time/dual-time.js';
+	import { localHour, localTime, partOfDay } from '#lib/time/dual-time.js';
+	import { localSunHours, skyAt, type SkyMode } from '#lib/time/sun.js';
+	import Sky from './Sky.svelte';
 
 	/**
 	 * One person's window (Figma "Window", 4:94): the sky follows their local time, with
@@ -22,9 +22,11 @@
 	}
 	let { now, timeZone = null, who, extra = null, size = 'l' }: Props = $props();
 
-	const skies = { day: dayUrl, evening: eveningUrl, night: nightUrl };
+	/** Simple (6:00–18:00) or real sunrise and sunset, as the person chose in Settings. */
+	const user = $derived((page.data as { user?: { sky?: SkyMode } | null }).user);
+	const mode = $derived<SkyMode>(user?.sky ?? 'simple');
 	const hour = $derived(timeZone ? localHour(now, timeZone) : 0);
-	const sky = $derived(timeZone ? skies[skyFor(hour)] : null);
+	const sky = $derived(timeZone ? skyAt(hour, localSunHours(now, timeZone, mode)) : null);
 	const parts = {
 		morning: m.part_morning,
 		lunchtime: m.part_lunchtime,
@@ -45,11 +47,7 @@
 		class="relative aspect-[240/300] w-full overflow-hidden [border-radius:50%_50%_14px_14px/40%_40%_14px_14px] bg-frame"
 	>
 		{#if sky}
-			<img
-				src={sky}
-				alt=""
-				class="absolute top-[3.333%] left-[4.167%] h-[93.333%] w-[91.667%] max-w-none"
-			/>
+			<Sky {sky} />
 		{:else}
 			<div
 				class="absolute top-[3.333%] left-[4.167%] h-[93.333%] w-[91.667%] [border-radius:50%_50%_6px_6px/39.3%_39.3%_6px_6px] bg-track-soft"

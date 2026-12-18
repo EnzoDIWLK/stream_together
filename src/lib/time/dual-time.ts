@@ -126,13 +126,6 @@ export function partOfDay(hour: number): PartOfDay {
 	return 'night';
 }
 
-/** The window sky for a local hour: day 7–17, evening 17–21 and 5–7, night otherwise. */
-export function skyFor(hour: number): 'day' | 'evening' | 'night' {
-	if (hour >= 7 && hour < 17) return 'day';
-	if ((hour >= 17 && hour < 21) || (hour >= 5 && hour < 7)) return 'evening';
-	return 'night';
-}
-
 /** The datetime-local value ("2027-01-20T18:30") of a moment in a time zone. */
 export function toLocalInput(at: number, timeZone: string): string {
 	const parts = Object.fromEntries(

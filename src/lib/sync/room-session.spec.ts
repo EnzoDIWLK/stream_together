@@ -80,55 +80,55 @@ describe('RoomSession with a real realtime server', () => {
 	it('starts and pauses both films together, on the same frame', async () => {
 		server = await start();
 		const enzo = await join('sync-test', 'Enzo');
-		const lin = await join('sync-test', 'Lin');
-		await until(() => enzo.session.peers[0]?.name === 'Lin');
+		const vicky = await join('sync-test', 'Vicky');
+		await until(() => enzo.session.peers[0]?.name === 'Vicky');
 
-		// Lin is 10 s further into the film; Enzo presses play at 42:10.
+		// Vicky is 10 s further into the film; Enzo presses play at 42:10.
 		enzo.video.currentTime = 2530;
-		lin.video.currentTime = 2540;
+		vicky.video.currentTime = 2540;
 		enzo.session.play();
 
-		await until(() => enzo.video.startedAt !== null && lin.video.startedAt !== null);
-		expect(Math.abs((enzo.video.startedAt ?? 0) - (lin.video.startedAt ?? 0))).toBeLessThan(60);
-		expect(lin.video.currentTime).toBeCloseTo(2530, 1);
+		await until(() => enzo.video.startedAt !== null && vicky.video.startedAt !== null);
+		expect(Math.abs((enzo.video.startedAt ?? 0) - (vicky.video.startedAt ?? 0))).toBeLessThan(60);
+		expect(vicky.video.currentTime).toBeCloseTo(2530, 1);
 		expect(enzo.session.anchor).toMatchObject({ playing: true, pos: 2530 });
 
-		lin.session.pause();
-		await until(() => enzo.video.pausedAt !== null && lin.video.pausedAt !== null);
-		expect(Math.abs((enzo.video.pausedAt ?? 0) - (lin.video.pausedAt ?? 0))).toBeLessThan(60);
+		vicky.session.pause();
+		await until(() => enzo.video.pausedAt !== null && vicky.video.pausedAt !== null);
+		expect(Math.abs((enzo.video.pausedAt ?? 0) - (vicky.video.pausedAt ?? 0))).toBeLessThan(60);
 		expect(enzo.session.anchor?.playing).toBe(false);
-		expect(lin.session.anchor?.pos).toBe(enzo.session.anchor?.pos);
+		expect(vicky.session.anchor?.pos).toBe(enzo.session.anchor?.pos);
 	});
 
 	it('pauses both when one video stalls, and resumes both when it recovers', async () => {
 		server = await start();
 		const enzo = await join('stall-test', 'Enzo');
-		const lin = await join('stall-test', 'Lin');
+		const vicky = await join('stall-test', 'Vicky');
 		await until(() => enzo.session.peers.length > 0);
 		enzo.session.play();
-		await until(() => !enzo.video.paused && !lin.video.paused);
+		await until(() => !enzo.video.paused && !vicky.video.paused);
 
-		// Lin's connection can't keep up: her video stalls for longer than the grace period.
-		lin.video.readyState = 2;
-		lin.video.dispatchEvent(new Event('waiting'));
-		await until(() => enzo.video.paused && lin.video.paused);
+		// Vicky's connection can't keep up: her video stalls for longer than the grace period.
+		vicky.video.readyState = 2;
+		vicky.video.dispatchEvent(new Event('waiting'));
+		await until(() => enzo.video.paused && vicky.video.paused);
 		expect(enzo.session.anchor).toMatchObject({
 			playing: false,
 			reason: 'buffering',
-			by: lin.session.me?.id
+			by: vicky.session.me?.id
 		});
 
 		// It catches up: both start again on their own.
-		lin.video.readyState = 4;
-		lin.video.dispatchEvent(new Event('canplay'));
-		await until(() => !enzo.video.paused && !lin.video.paused);
+		vicky.video.readyState = 4;
+		vicky.video.dispatchEvent(new Event('canplay'));
+		await until(() => !enzo.video.paused && !vicky.video.paused);
 		expect(enzo.session.anchor).toMatchObject({ playing: true, reason: 'user' });
 	});
 
 	it('ignores a short hiccup', async () => {
 		server = await start();
 		const enzo = await join('hiccup-test', 'Enzo');
-		await join('hiccup-test', 'Lin');
+		await join('hiccup-test', 'Vicky');
 		enzo.session.play();
 		await until(() => !enzo.video.paused);
 		enzo.video.readyState = 2;
@@ -143,8 +143,8 @@ describe('RoomSession with a real realtime server', () => {
 	it('tells each side about the other side’s film', async () => {
 		server = await start();
 		const enzo = await join('media-test', 'Enzo');
-		const lin = await join('media-test', 'Lin');
-		await until(() => lin.session.peers.length > 0);
+		const vicky = await join('media-test', 'Vicky');
+		await until(() => vicky.session.peers.length > 0);
 		const media = {
 			duration: 7_084,
 			ready: true,
@@ -153,7 +153,7 @@ describe('RoomSession with a real realtime server', () => {
 			frames: null
 		};
 		enzo.session.setMedia(media);
-		await until(() => lin.session.peerMedia[enzo.session.me?.id ?? ''] !== undefined);
-		expect(lin.session.peerMedia[enzo.session.me?.id ?? '']).toEqual(media);
+		await until(() => vicky.session.peerMedia[enzo.session.me?.id ?? ''] !== undefined);
+		expect(vicky.session.peerMedia[enzo.session.me?.id ?? '']).toEqual(media);
 	});
 });

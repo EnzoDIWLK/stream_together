@@ -11,18 +11,18 @@ async function openPrivateRoom(page: import('@playwright/test').Page) {
 }
 
 test('chat and reactions reach the partner', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
+	const { enzo, vicky } = await couple(browser);
 	await openPrivateRoom(enzo);
-	await openPrivateRoom(lin);
-	await expect(enzo.getByText('Here: Lin')).toBeVisible();
+	await openPrivateRoom(vicky);
+	await expect(enzo.getByText('Here: Vicky')).toBeVisible();
 
 	await enzo.getByLabel('Message').fill('Popcorn ready?');
 	await enzo.getByRole('button', { name: 'Send', exact: true }).click();
-	await expect(lin.getByText('Popcorn ready?')).toBeVisible();
+	await expect(vicky.getByText('Popcorn ready?')).toBeVisible();
 
-	await lin.getByRole('button', { name: 'Send 🍿' }).click();
+	await vicky.getByRole('button', { name: 'Send 🍿' }).click();
 	// Nothing to assert on screen without a film, but the button stays usable.
-	await expect(lin.getByRole('button', { name: 'Send 🍿' })).toBeEnabled();
+	await expect(vicky.getByRole('button', { name: 'Send 🍿' })).toBeEnabled();
 });
 
 test('an admin uploads a film to the library and a couple sees it in their room', async ({
@@ -48,30 +48,30 @@ test('an admin uploads a film to the library and a couple sees it in their room'
 });
 
 test('a partner shares a film and the other sees it without reloading', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
+	const { enzo, vicky } = await couple(browser);
 	await openPrivateRoom(enzo);
-	await openPrivateRoom(lin);
+	await openPrivateRoom(vicky);
 	await enzo.getByLabel('Film file').setInputFiles({
 		name: 'our-film.mp4',
 		mimeType: 'video/mp4',
 		buffer: FAKE_FILM
 	});
-	await enzo.getByRole('button', { name: 'Send to Lin' }).click();
-	await expect(lin.getByRole('button', { name: 'Watch our film' })).toBeVisible();
-	await expect(lin.getByText('Sent by Enzo', { exact: false })).toBeVisible();
+	await enzo.getByRole('button', { name: 'Send to Vicky' }).click();
+	await expect(vicky.getByRole('button', { name: 'Watch our film' })).toBeVisible();
+	await expect(vicky.getByText('Sent by Enzo', { exact: false })).toBeVisible();
 });
 
 test('plans can be edited, and the helper suggests times in both clocks', async ({ browser }) => {
 	const { enzo } = await couple(browser);
 	await enzo.goto('/space');
 	await enzo.getByRole('button', { name: 'Plan a visit' }).click();
-	await enzo.getByLabel('What').fill('Lin lands');
+	await enzo.getByLabel('What').fill('Vicky lands');
 	await enzo.getByLabel('When').fill('2030-01-24T15:40');
 	await enzo.getByRole('button', { name: 'Add plan' }).click();
 	await enzo.getByRole('button', { name: 'Edit visit' }).click();
-	await enzo.getByLabel('What').fill('Lin lands in Toulouse');
+	await enzo.getByLabel('What').fill('Vicky lands in Toulouse');
 	await enzo.getByRole('button', { name: 'Save changes' }).click();
-	await expect(enzo.getByText('Lin lands in Toulouse on', { exact: false })).toBeVisible();
+	await expect(enzo.getByText('Vicky lands in Toulouse on', { exact: false })).toBeVisible();
 
 	await enzo.getByRole('link', { name: 'Plans', exact: true }).first().click();
 	await expect(enzo.getByRole('heading', { name: 'Find a time for movie night' })).toBeVisible();
@@ -83,7 +83,7 @@ test('plans can be edited, and the helper suggests times in both clocks', async 
 });
 
 test('watched films keep each person’s rating and note', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
+	const { enzo, vicky } = await couple(browser);
 	await enzo.goto('/space');
 	await enzo.getByLabel('Film to watch').fill('Amélie');
 	await enzo.getByRole('button', { name: 'Add film' }).click();
@@ -96,6 +96,6 @@ test('watched films keep each person’s rating and note', async ({ browser }) =
 	await enzo.getByRole('radio', { name: '5 out of 5' }).check({ force: true });
 	await enzo.getByLabel('Your note').fill('The music!');
 	await enzo.getByRole('button', { name: 'Save', exact: true }).click();
-	await lin.goto('/space/watchlist');
-	await expect(lin.getByText('The music!')).toBeVisible();
+	await vicky.goto('/space/watchlist');
+	await expect(vicky.getByText('The music!')).toBeVisible();
 });

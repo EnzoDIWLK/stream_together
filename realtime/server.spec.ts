@@ -78,15 +78,15 @@ describe('realtime server', () => {
 
 	it('introduces partners and shares one anchor with both', async () => {
 		const a = await client();
-		a.send(joinMsg('enzo-lin', 'Enzo'));
+		a.send(joinMsg('enzo-vicky', 'Enzo'));
 		const welcomeA = await a.next('welcome');
 		expect(welcomeA.peers).toEqual([]);
 
 		const b = await client();
-		b.send(joinMsg('enzo-lin', 'Lin'));
+		b.send(joinMsg('enzo-vicky', 'Vicky'));
 		const welcomeB = await b.next('welcome');
 		expect(welcomeB.peers.map((p) => p.name)).toEqual(['Enzo']);
-		expect((await a.next('peer-joined')).peer.name).toBe('Lin');
+		expect((await a.next('peer-joined')).peer.name).toBe('Vicky');
 
 		a.send({ t: 'control', action: 'play', pos: 2530, at: 1_000_500 });
 		const anchor = { playing: true, pos: 2530, at: 1_000_500, by: welcomeA.you.id, reason: 'user' };
@@ -137,16 +137,16 @@ describe('realtime server', () => {
 		const tab1 = await client();
 		tab1.send(joinMsg('room-8', 'Enzo'));
 		await tab1.next('welcome');
-		const lin = await client();
-		lin.send(joinMsg('room-8', 'Lin'));
-		await lin.next('welcome');
+		const vicky = await client();
+		vicky.send(joinMsg('room-8', 'Vicky'));
+		await vicky.next('welcome');
 		const tab2 = await client();
 		tab2.send(joinMsg('room-8', 'Enzo'));
 		const welcome = await tab2.next('welcome');
 		expect(welcome.you).toEqual({ id: 'Enzo', name: 'Enzo' });
-		expect(welcome.peers.map((p) => p.name)).toEqual(['Lin']);
-		expect(await lin.next('peer-left')).toEqual({ t: 'peer-left', id: 'Enzo' });
-		expect((await lin.next('peer-joined')).peer.id).toBe('Enzo');
+		expect(welcome.peers.map((p) => p.name)).toEqual(['Vicky']);
+		expect(await vicky.next('peer-left')).toEqual({ t: 'peer-left', id: 'Enzo' });
+		expect((await vicky.next('peer-joined')).peer.id).toBe('Enzo');
 	});
 
 	it('lets up to 4 guests into a guest room, with just a name', async () => {
@@ -207,14 +207,14 @@ describe('realtime server', () => {
 describe('iceServersFor', () => {
 	it('shares chat with everyone in the room, and with people who join later', async () => {
 		const a = await client();
-		a.send(joinMsg('enzo-lin', 'Enzo'));
+		a.send(joinMsg('enzo-vicky', 'Enzo'));
 		await a.next('welcome');
 		a.send({ t: 'chat', text: '  this   part!  ' });
 		const line = (await a.next('chat')).line;
 		expect(line).toMatchObject({ name: 'Enzo', text: 'this part!', at: 1_000_000 });
 
 		const b = await client();
-		b.send(joinMsg('enzo-lin', 'Lin'));
+		b.send(joinMsg('enzo-vicky', 'Vicky'));
 		expect((await b.next('welcome')).chat).toEqual([line]);
 		b.send({ t: 'react', emoji: '❤️' });
 		expect(await a.next('react')).toMatchObject({ emoji: '❤️' });
@@ -228,7 +228,7 @@ describe('iceServersFor', () => {
 				.text
 		).toHaveLength(500);
 		const a = await client();
-		a.send(joinMsg('enzo-lin', 'Enzo'));
+		a.send(joinMsg('enzo-vicky', 'Enzo'));
 		await a.next('welcome');
 		for (let i = 0; i < 20; i++) a.send({ t: 'chat', text: `line ${i}` });
 		a.send({ t: 'ping', id: 9, c: 0 });
@@ -238,7 +238,7 @@ describe('iceServersFor', () => {
 
 	it('passes on a "Ready?" countdown before playback', async () => {
 		const a = await client();
-		a.send(joinMsg('enzo-lin', 'Enzo'));
+		a.send(joinMsg('enzo-vicky', 'Enzo'));
 		await a.next('welcome');
 		a.send({ t: 'control', action: 'play', pos: 0, at: 1_003_000, reason: 'countdown' });
 		expect((await a.next('control')).anchor).toMatchObject({ playing: true, reason: 'countdown' });
@@ -246,7 +246,7 @@ describe('iceServersFor', () => {
 
 	it('keeps an empty room paused where the film was, so coming back picks up there', async () => {
 		const a = await client();
-		a.send(joinMsg('enzo-lin', 'Enzo'));
+		a.send(joinMsg('enzo-vicky', 'Enzo'));
 		await a.next('welcome');
 		a.send({ t: 'chat', text: 'see you' });
 		a.send({ t: 'control', action: 'play', pos: 100, at: 1_000_000, reason: 'user' });
@@ -257,7 +257,7 @@ describe('iceServersFor', () => {
 
 		clock = 1_600_000;
 		const back = await client();
-		back.send(joinMsg('enzo-lin', 'Enzo', 'Enzo', clock));
+		back.send(joinMsg('enzo-vicky', 'Enzo', 'Enzo', clock));
 		const welcome = await back.next('welcome');
 		expect(welcome.anchor).toMatchObject({ playing: false, pos: 160 });
 		expect(welcome.chat.map((l) => l.text)).toEqual(['see you']);

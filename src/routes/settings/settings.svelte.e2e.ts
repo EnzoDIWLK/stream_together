@@ -15,13 +15,13 @@ async function downloadData(page: Page): Promise<{ status: number; text: string 
 }
 
 test('changing my name shows it to my partner', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
-	await lin.goto('/space');
+	const { enzo, vicky } = await couple(browser);
+	await vicky.goto('/space');
 	await enzo.goto('/settings');
 	await enzo.getByLabel('Your first name').fill('Enzo D');
 	await enzo.getByRole('button', { name: 'Save profile' }).click();
 	await expect(enzo.getByText('Profile saved.')).toBeVisible();
-	await expect(lin.getByText('You and Enzo D share this space.')).toBeVisible();
+	await expect(vicky.getByText('You and Enzo D share this space.')).toBeVisible();
 });
 
 test('a wrong current password is refused', async ({ browser }) => {
@@ -42,25 +42,25 @@ test('my data downloads as JSON', async ({ browser }) => {
 		space: { partner: { name: string } };
 	};
 	expect(data.account.name).toBe('Enzo');
-	expect(data.space.partner.name).toBe('Lin');
+	expect(data.space.partner.name).toBe('Vicky');
 });
 
 test('deleting my account leaves my partner their space', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
-	await lin.goto('/space');
+	const { enzo, vicky } = await couple(browser);
+	await vicky.goto('/space');
 	await enzo.goto('/settings');
 	await enzo.getByLabel('Your password, to confirm').fill('long enough secret');
 	await enzo.getByRole('button', { name: 'Delete my account' }).click();
 	await expect(enzo.getByText('Your account was deleted.')).toBeVisible();
-	await expect(lin.getByText('Waiting for your partner').first()).toBeVisible();
+	await expect(vicky.getByText('Waiting for your partner').first()).toBeVisible();
 });
 
 test('a downloaded data file can be uploaded into another account', async ({ browser }) => {
-	const { enzo, lin } = await couple(browser);
-	await lin.goto('/space');
-	await lin.getByLabel('Film to watch').fill('Spirited Away');
-	await lin.getByRole('button', { name: 'Add film' }).click();
-	await expect(lin.getByText('Spirited Away')).toBeVisible();
+	const { enzo, vicky } = await couple(browser);
+	await vicky.goto('/space');
+	await vicky.getByLabel('Film to watch').fill('Spirited Away');
+	await vicky.getByRole('button', { name: 'Add film' }).click();
+	await expect(vicky.getByText('Spirited Away')).toBeVisible();
 	const file = Buffer.from((await downloadData(enzo)).text);
 
 	const { enzo: other } = await couple(browser);

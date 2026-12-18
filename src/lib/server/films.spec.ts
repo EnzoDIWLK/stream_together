@@ -126,7 +126,7 @@ describe('film uploads', () => {
 	it('knows admins and byte ranges', () => {
 		process.env.ADMIN_EMAILS = 'Enzo@Example.com, other@x.com';
 		expect(isAdmin('enzo@example.com')).toBe(true);
-		expect(isAdmin('lin@example.com')).toBe(false);
+		expect(isAdmin('vicky@example.com')).toBe(false);
 		delete process.env.ADMIN_EMAILS;
 		expect(parseRange('bytes=0-', 100)).toEqual({ start: 0, end: 99 });
 		expect(parseRange('bytes=10-19', 100)).toEqual({ start: 10, end: 19 });

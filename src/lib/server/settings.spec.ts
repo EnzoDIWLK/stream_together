@@ -21,10 +21,10 @@ async function account(name: string, timeZone = 'Europe/Paris') {
 
 async function pair() {
 	const enzo = await account('enzo');
-	const lin = await account('lin', 'Asia/Shanghai');
+	const vicky = await account('vicky', 'Asia/Shanghai');
 	const invite = createInvite(db, enzo);
-	if (!invite || !acceptInvite(db, lin, invite.code).ok) throw new Error('join failed');
-	return { enzo, lin, space: getSpace(db, enzo)?.id ?? '' };
+	if (!invite || !acceptInvite(db, vicky, invite.code).ok) throw new Error('join failed');
+	return { enzo, vicky, space: getSpace(db, enzo)?.id ?? '' };
 }
 
 beforeEach(() => {
@@ -63,16 +63,20 @@ describe('password', () => {
 
 describe('export', () => {
 	it('contains the account and the shared space, without secrets', async () => {
-		const { enzo, lin, space } = await pair();
-		addPlan(db, space, lin, { kind: 'visit', title: 'Lin lands', startsAt: Date.UTC(2027, 0, 24) });
+		const { enzo, vicky, space } = await pair();
+		addPlan(db, space, vicky, {
+			kind: 'visit',
+			title: 'Vicky lands',
+			startsAt: Date.UTC(2027, 0, 24)
+		});
 		addFilm(db, space, enzo, 'Amélie');
 		const data = exportData(db, enzo, Date.UTC(2026, 11, 19));
 		expect(data?.account).toMatchObject({ name: 'enzo', email: 'enzo@example.com' });
-		expect(data?.space?.partner?.name).toBe('lin');
+		expect(data?.space?.partner?.name).toBe('vicky');
 		expect(data?.plans).toEqual([
 			expect.objectContaining({
-				title: 'Lin lands',
-				addedBy: 'lin',
+				title: 'Vicky lands',
+				addedBy: 'vicky',
 				startsAt: '2027-01-24T00:00:00.000Z'
 			})
 		]);
@@ -91,12 +95,12 @@ describe('deleting the account', () => {
 	});
 
 	it('leaves the partner their space and what you shared', async () => {
-		const { enzo, lin, space } = await pair();
+		const { enzo, vicky, space } = await pair();
 		addFilm(db, space, enzo, 'Amélie');
 		createSession(db, enzo);
 		expect(await deleteAccount(db, enzo, PASSWORD)).toEqual({ partnerSpace: space });
 		expect(await signIn(db, 'enzo@example.com', PASSWORD)).toBeNull();
-		const left = getSpace(db, lin);
+		const left = getSpace(db, vicky);
 		expect(left?.id).toBe(space);
 		expect(left?.partner).toBeNull();
 		expect(watchlist(db, space)).toEqual([
@@ -116,9 +120,9 @@ describe('deleting the account', () => {
 
 describe('importing a data file', () => {
 	it('adds what the file has, matching people by name, and skips what is already there', async () => {
-		const { enzo, lin, space } = await pair();
+		const { enzo, vicky, space } = await pair();
 		addFilm(db, space, enzo, 'Amélie');
-		addPlan(db, space, lin, {
+		addPlan(db, space, vicky, {
 			kind: 'call',
 			title: 'Sunday call',
 			startsAt: Date.UTC(2027, 0, 3, 13)
@@ -130,9 +134,14 @@ describe('importing a data file', () => {
 					kind: 'call',
 					title: 'Sunday call',
 					startsAt: '2027-01-03T13:00:00.000Z',
-					addedBy: 'lin'
+					addedBy: 'vicky'
 				},
-				{ kind: 'visit', title: 'Lin lands', startsAt: '2027-01-24T14:40:00.000Z', addedBy: 'lin' },
+				{
+					kind: 'visit',
+					title: 'Vicky lands',
+					startsAt: '2027-01-24T14:40:00.000Z',
+					addedBy: 'vicky'
+				},
 				{ kind: 'party', title: 'Not a kind', startsAt: '2027-01-24T14:40:00.000Z' },
 				{ kind: 'date', title: 'No date' }
 			],
@@ -148,7 +157,7 @@ describe('importing a data file', () => {
 			watchedAt: Date.parse('2026-12-01T20:00:00.000Z')
 		});
 		const data = exportData(db, enzo);
-		expect(data?.plans.find((p) => p.title === 'Lin lands')?.addedBy).toBe('lin');
+		expect(data?.plans.find((p) => p.title === 'Vicky lands')?.addedBy).toBe('vicky');
 		expect(data?.account.freeHours).toEqual({ from: 18, to: 24 });
 		// Importing the same file again adds nothing.
 		expect(importData(db, enzo, file)).toEqual({ plansAdded: 0, filmsAdded: 0, skipped: 4 });
