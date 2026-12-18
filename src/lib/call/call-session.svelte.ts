@@ -4,6 +4,19 @@ import { isPolite, parseSignal, type CallSignal } from './signal';
 export type CallStatus =
 	'off' | 'starting' | 'waiting' | 'connecting' | 'connected' | 'failed' | 'denied';
 
+/** Why the camera or microphone couldn't start, so the page can say what to do. */
+export type MediaProblem = 'blocked' | 'not-found' | 'in-use' | 'insecure' | 'other';
+
+/** Maps a getUserMedia failure to something a person can act on. */
+export function mediaProblem(error: unknown, secureContext: boolean): MediaProblem {
+	if (!secureContext) return 'insecure';
+	const name = error instanceof Error || error instanceof DOMException ? error.name : '';
+	if (name === 'NotAllowedError' || name === 'SecurityError') return 'blocked';
+	if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'not-found';
+	if (name === 'NotReadableError' || name === 'AbortError') return 'in-use';
+	return 'other';
+}
+
 /**
  * The video call between the two people in a room, over WebRTC.
  * Offers, answers and network candidates go through the room's realtime connection;
@@ -16,6 +29,7 @@ export class CallSession {
 	remoteStream = $state<MediaStream | null>(null);
 	micOn = $state(true);
 	cameraOn = $state(true);
+	problem = $state<MediaProblem | null>(null);
 
 	#room: RoomSession;
 	#pc: RTCPeerConnection | null = null;
@@ -32,7 +46,9 @@ export class CallSession {
 	async start() {
 		if (this.localStream) return;
 		this.status = 'starting';
+		this.problem = null;
 		try {
+			if (!window.isSecureContext || !navigator.mediaDevices) throw new Error('insecure context');
 			this.localStream = await navigator.mediaDevices.getUserMedia({
 				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 				video: {
@@ -42,7 +58,10 @@ export class CallSession {
 					facingMode: 'user'
 				}
 			});
-		} catch {
+		} catch (error) {
+			// Shows up in the browser console (F12) to help diagnose camera problems.
+			console.warn('Camera or microphone could not start:', error);
+			this.problem = mediaProblem(error, window.isSecureContext && !!navigator.mediaDevices);
 			this.status = 'denied';
 			return;
 		}

@@ -170,7 +170,13 @@
 				: call.status === 'failed'
 					? m.call_failed()
 					: call.status === 'denied'
-						? m.call_denied()
+						? {
+								blocked: m.call_denied(),
+								'not-found': m.call_not_found(),
+								'in-use': m.call_in_use(),
+								insecure: m.call_insecure(),
+								other: m.call_other()
+							}[call.problem ?? 'other']
 						: null
 	);
 	const statusText = $derived(
