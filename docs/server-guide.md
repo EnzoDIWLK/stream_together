@@ -272,28 +272,20 @@ docker compose restart coturn
 Everything you'd lose is in the `lamplight_data` volume: the database (accounts, plans, watch list,
 reviews) and the `media` folder (uploaded films, large, and easy to upload again).
 
-Create a backup script on the server:
+The repository includes a backup script, `deploy/backup.sh`. It copies the database safely while
+the site runs, saves it to `~/backups`, and keeps the last 30 days. Try it once:
 
 ```sh
-cat > ~/backup-lamplight.sh <<'EOF'
-#!/bin/sh
-set -e
-cd ~/lamplight/deploy
-mkdir -p ~/backups
-docker compose exec -T web sh -c "rm -f /app/data/backup.db && node -e \"new (require('node:sqlite').DatabaseSync)('/app/data/lamplight.db').exec(\\\"VACUUM INTO '/app/data/backup.db'\\\")\""
-docker compose cp web:/app/data/backup.db ~/backups/lamplight-$(date +%F).db
-# Keep the last 30 days.
-find ~/backups -name 'lamplight-*.db' -mtime +30 -delete
-EOF
-chmod +x ~/backup-lamplight.sh
-~/backup-lamplight.sh && ls -lh ~/backups
+~/lamplight/deploy/backup.sh && ls -lh ~/backups
 ```
 
 Run it every night at 04:00 (server time):
 
 ```sh
-(crontab -l 2>/dev/null; echo "0 4 * * * $HOME/backup-lamplight.sh >> $HOME/backup.log 2>&1") | crontab -
+(crontab -l 2>/dev/null; echo "0 4 * * * $HOME/lamplight/deploy/backup.sh >> $HOME/backup.log 2>&1") | crontab -
 ```
+
+The automatic deploys below also make a backup before every update.
 
 **Copy backups off the server** too, or losing the server loses them as well. For example, from
 your own computer:
@@ -310,7 +302,7 @@ some for free), which is a good second layer.
 ```sh
 cd ~/lamplight/deploy
 docker compose stop web
-docker compose cp ~/backups/lamplight-YYYY-MM-DD.db web:/app/data/lamplight.db
+docker compose cp ~/backups/lamplight-YYYY-MM-DD-HHMM.db web:/app/data/lamplight.db
 docker compose start web
 ```
 
@@ -318,15 +310,60 @@ Try a restore once, before you need it.
 
 ## 13. Updates
 
-When `main` has new changes:
+### Automatic deploys
+
+Once this is set up, every push to `main` that passes CI goes live on its own, a few minutes
+later. The **Deploy** workflow in GitHub's **Actions** tab connects to the server and runs
+`deploy/deploy.sh`, which:
+
+1. makes a backup;
+2. updates the code to exactly the commit that passed CI;
+3. rebuilds and restarts the containers;
+4. checks that the site and `/rt/health` answer, and fails (with the logs) if they don't.
+
+Pull requests and other branches are never deployed, and a commit whose CI failed isn't either.
+
+**Set it up once:**
+
+1. On the server, run:
+
+   ```sh
+   ~/lamplight/deploy/setup-github-deploy.sh
+   ```
+
+   It creates an SSH key that can do nothing but run `deploy.sh` (no shell, no forwarding),
+   prints four values, and deletes the private key from the server.
+
+2. On GitHub, open the repository → **Settings → Secrets and variables → Actions → New
+   repository secret**, and add the four values it printed, with these exact names:
+   `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY`. For `DEPLOY_SSH_KEY`,
+   copy every line, including `-----BEGIN…` and `-----END…`.
+
+   Never paste the private key anywhere else, chat included. If it leaks, run the setup script
+   again: it replaces the old key.
+
+3. Try it: **Actions → Deploy → Run workflow** (on `main`). It deploys the latest `main`. The
+   first run takes 5–10 minutes because it builds everything.
+
+Without these secrets the Deploy workflow skips itself with a notice, so nothing breaks before
+you set it up.
+
+Anyone who can push to `main` can run code on the server this way, since that's what deploying
+means. Keep `main` protected: changes go through pull requests.
+
+**If a deploy fails:** open the failed run in the **Actions** tab; the end of the log shows what
+went wrong and the last lines of the site's logs. The previous version stops only when the new
+containers are built, so a failed build leaves the site running as it was. To go back to an
+earlier version, revert the bad commit on GitHub; the revert deploys like any other change.
+
+### Updating by hand
+
+Without automatic deploys, or to deploy the latest `main` from the server itself:
 
 ```sh
-~/backup-lamplight.sh
 cd ~/lamplight
-git pull
-cd deploy
-docker compose --env-file .env up -d --build
-docker image prune -f
+git fetch origin main
+./deploy/deploy.sh deploy "$(git rev-parse origin/main)"
 ```
 
 Database changes (migrations) run on their own when the site starts. The site is down for a few
