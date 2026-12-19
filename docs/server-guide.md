@@ -1,6 +1,6 @@
-# Server guide: hosting Lamplight
+# Server guide: hosting Gongchanjuan
 
-This guide sets up Lamplight on one server that works from both France and mainland China. It
+This guide sets up Gongchanjuan on one server that works from both France and mainland China. It
 starts with renting the server and ends with backups and updates. It adds detail to
 [deploy/README.md](../deploy/README.md); the files it uses are in `deploy/`.
 
@@ -14,7 +14,7 @@ Plan for about an hour the first time.
 - [6. Secure the server](#6-secure-the-server)
 - [7. Install Docker](#7-install-docker)
 - [8. Get the code onto the server](#8-get-the-code-onto-the-server)
-- [9. Configure and start Lamplight](#9-configure-and-start-lamplight)
+- [9. Configure and start Gongchanjuan](#9-configure-and-start-gongchanjuan)
 - [10. Check that everything works](#10-check-that-everything-works)
 - [11. First accounts](#11-first-accounts)
 - [12. Backups](#12-backups)
@@ -71,7 +71,7 @@ How to choose:
 - **Match the carrier in China.** CN2 GIA is China Telecom's premium line. If the person in China
   uses China Mobile, DMIT Hong Kong (which also has CMI) is the safer choice.
 - **Disk:** at least 40 GB if you plan to upload films. With 20 GB, lower the film limits (see
-  [step 9](#9-configure-and-start-lamplight)).
+  [step 9](#9-configure-and-start-gongchanjuan)).
 
 ## 3. Test the route before paying for a year
 
@@ -139,7 +139,7 @@ sudo apt install -y unattended-upgrades
 sudo dpkg-reconfigure -plow unattended-upgrades
 ```
 
-Open only the ports Lamplight needs:
+Open only the ports Gongchanjuan needs:
 
 ```sh
 sudo ufw allow OpenSSH
@@ -202,7 +202,7 @@ The repository is private, so give the server a read-only **deploy key**:
    git clone git@github.com:EnzoDIWLK/stream_together.git ~/lamplight
    ```
 
-## 9. Configure and start Lamplight
+## 9. Configure and start Gongchanjuan
 
 ```sh
 cd ~/lamplight/deploy

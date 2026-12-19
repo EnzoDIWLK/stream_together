@@ -1,15 +1,17 @@
-# Lamplight (stream_together)
+# 共婵娟 · Gongchanjuan (stream_together)
 
 [![CI](https://github.com/EnzoDIWLK/stream_together/actions/workflows/ci.yml/badge.svg)](https://github.com/EnzoDIWLK/stream_together/actions/workflows/ci.yml)
 
 A private space for long-distance couples: watch a film in sync while you see each other, keep both your local times in view, and plan the next time you're together. Built to work between Europe and mainland China.
+
+The name comes from Su Shi's line 但愿人长久，千里共婵娟: "may we live long, and though a thousand _li_ apart, share the same lovely moon."
 
 - **Design:** [Claude Design mockups](https://claude.ai/artifact/Bm7wnN6m9j1jYeeoBQ6ZBV) and the [Figma design system](https://www.figma.com/design/aSCx4TJnZfZRiqzwuq4pvy)
 - **Languages:** English and Simplified Chinese
 
 ## Documentation
 
-- [User guide](docs/user-guide.md): how to use Lamplight, for couples and guests
+- [User guide](docs/user-guide.md): how to use Gongchanjuan, for couples and guests
 - [Developer guide](docs/developer-guide.md): architecture, setup, configuration and how to change things
 - [Server guide](docs/server-guide.md): choosing a host that works in France and China, setup, backups and updates
 - [Deploying](deploy/README.md) (short version) and the [launch checklist](docs/launch-checklist.md)

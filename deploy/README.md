@@ -1,4 +1,4 @@
-# Deploying Lamplight
+# Deploying Gongchanjuan
 
 For a full walk-through (choosing a provider, securing the server, backups, updates and
 troubleshooting), see [docs/server-guide.md](../docs/server-guide.md).

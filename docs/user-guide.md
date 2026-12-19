@@ -1,8 +1,11 @@
-# Lamplight user guide
+# 共婵娟 · Gongchanjuan user guide
 
-Lamplight is a private space for two people who live far apart. You can watch a film at exactly
+Gongchanjuan is a private space for two people who live far apart. You can watch a film at exactly
 the same moment while you see each other on a video call. Both your local times stay in view, and
 you can plan the next time you're together.
+
+Its name, 共婵娟 (gòng chánjuān), comes from a poem by Su Shi: two people far apart who still share
+the same moon.
 
 It runs in the browser on a computer, a tablet or a phone. There is nothing to install.
 
@@ -67,7 +70,7 @@ To use a different film, choose **Change film**.
 
 ### The same-film check
 
-Before you can press play, Lamplight checks that you both opened the same film. It compares the
+Before you can press play, Gongchanjuan checks that you both opened the same film. It compares the
 length and a few pictures from the film.
 
 - **Same file on both sides**, or **Same film in a different file**: you're ready.
@@ -175,19 +178,19 @@ the film library**. They can also remove films from the library.
 
 ## Privacy
 
-Lamplight keeps only what it needs to work: your account, your shared space (plans, watch list,
+Gongchanjuan keeps only what it needs to work: your account, your shared space (plans, watch list,
 reviews), films you or an admin chose to upload, and the room chat while a room is open. Films you
 open from your own device never leave it. The full details, and how to delete everything, are on
 the **Privacy** page linked at the bottom of every page.
 
 ## Troubleshooting
 
-| Problem                               | Try this                                                                                                                                 |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| "Your films have different lengths"   | You opened different versions (for example a different cut or a trimmed file). Open the same file, or use a film sent through Lamplight. |
-| The pictures couldn't be compared     | Some video links don't allow it. Check by eye that it's the same film, then choose **Play anyway**.                                      |
-| The camera or microphone doesn't work | Allow them in the browser's address bar, close other apps that use the camera, then try again.                                           |
-| The call is choppy                    | Turn off other uploads, move closer to the Wi-Fi, or switch to mobile data. Calls between Europe and China depend a lot on the network.  |
-| A film won't play on an iPhone        | Use MP4 (H.264 and AAC).                                                                                                                 |
-| "Too many attempts"                   | Wait 15 minutes, then try again.                                                                                                         |
-| You forgot your password              | Password reset by email isn't available yet. Ask the site's owner for help.                                                              |
+| Problem                               | Try this                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Your films have different lengths"   | You opened different versions (for example a different cut or a trimmed file). Open the same file, or use a film sent through Gongchanjuan. |
+| The pictures couldn't be compared     | Some video links don't allow it. Check by eye that it's the same film, then choose **Play anyway**.                                         |
+| The camera or microphone doesn't work | Allow them in the browser's address bar, close other apps that use the camera, then try again.                                              |
+| The call is choppy                    | Turn off other uploads, move closer to the Wi-Fi, or switch to mobile data. Calls between Europe and China depend a lot on the network.     |
+| A film won't play on an iPhone        | Use MP4 (H.264 and AAC).                                                                                                                    |
+| "Too many attempts"                   | Wait 15 minutes, then try again.                                                                                                            |
+| You forgot your password              | Password reset by email isn't available yet. Ask the site's owner for help.                                                                 |

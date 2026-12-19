@@ -1,4 +1,4 @@
-# One image for both Lamplight services:
+# One image for both Gongchanjuan services:
 #   web:      node build                                   (the SvelteKit site)
 #   realtime: node --experimental-strip-types realtime/server.ts
 FROM node:22-alpine AS build

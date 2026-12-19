@@ -176,7 +176,7 @@ describe('importing a data file', () => {
 		expect(importData(db, mia, file)).toEqual({ plansAdded: 1, filmsAdded: 1, skipped: 0 });
 	});
 
-	it('refuses files that are not a Lamplight export', async () => {
+	it('refuses files that are not a Gongchanjuan export', async () => {
 		const enzo = await account('enzo');
 		expect(importData(db, enzo, null)).toBeNull();
 		expect(importData(db, enzo, [1, 2])).toBeNull();
