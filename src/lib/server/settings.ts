@@ -215,7 +215,7 @@ const time = (v: unknown) => {
  * Adds the plans, watch list and free hours of a file made by "Download my data" to
  * the person's space. Nothing is replaced or deleted: items already there are skipped,
  * and items that don't read correctly are left out. Returns null when the file isn't
- * a Lamplight export at all.
+ * a Gongchanjuan export at all.
  */
 export function importData(
 	db: Db,

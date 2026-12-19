@@ -1,8 +1,8 @@
-# Lamplight developer guide
+# Gongchanjuan developer guide
 
-This guide covers how Lamplight is built, how to run it, and how to change it safely. For using
+This guide covers how Gongchanjuan is built, how to run it, and how to change it safely. For using
 the site, see the [user guide](user-guide.md). For putting it on a server, see
-[deploy/README.md](../deploy/README.md) and the [launch checklist](launch-checklist.md).
+the [server guide](server-guide.md) and the [launch checklist](launch-checklist.md).
 
 - [Architecture](#architecture)
 - [Local setup](#local-setup)

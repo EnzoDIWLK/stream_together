@@ -85,5 +85,7 @@ test('a file that is not a data file is refused', async ({ browser }) => {
 		buffer: Buffer.from('{"hello": "world"}')
 	});
 	await enzo.getByRole('button', { name: 'Upload my data' }).click();
-	await expect(enzo.getByText("That isn't a Lamplight data file.", { exact: false })).toBeVisible();
+	await expect(
+		enzo.getByText("That isn't a Gongchanjuan data file.", { exact: false })
+	).toBeVisible();
 });

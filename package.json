@@ -62,7 +62,7 @@
 		"ws": "^8.23.3"
 	},
 	"license": "AGPL-3.0-only",
-	"description": "Lamplight: a private space for long-distance couples to watch films together.",
+	"description": "Gongchanjuan: a private space for long-distance couples to watch films together.",
 	"engines": {
 		"node": ">=22.12"
 	}

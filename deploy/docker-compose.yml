@@ -1,4 +1,4 @@
-# Lamplight on one server. Fill in deploy/.env (see .env.example), then:
+# Gongchanjuan on one server. Fill in deploy/.env (see .env.example), then:
 #   docker compose --env-file .env up -d --build
 name: lamplight
 

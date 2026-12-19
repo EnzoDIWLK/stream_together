@@ -1,5 +1,5 @@
 /**
- * Lamplight realtime service.
+ * Gongchanjuan realtime service.
  *
  * A small WebSocket relay for one movie room per couple (two people at most):
  * - answers clock pings so both browsers agree on a shared clock,
@@ -499,6 +499,6 @@ export function startRealtimeServer(
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const port = Number(process.env.PORT ?? 8787);
 	void startRealtimeServer(port).then((s) =>
-		console.log(`Lamplight realtime listening on :${s.port}`)
+		console.log(`Gongchanjuan realtime listening on :${s.port}`)
 	);
 }
