@@ -13,9 +13,17 @@ export interface SoundLevels {
 	/** 0 to 1. */
 	voice: number;
 	voiceMuted: boolean;
+	/** Lower the film while someone on the call talks. */
+	duck: boolean;
 }
 
-const DEFAULTS: SoundLevels = { film: 1, filmMuted: false, voice: 1, voiceMuted: false };
+const DEFAULTS: SoundLevels = {
+	film: 1,
+	filmMuted: false,
+	voice: 1,
+	voiceMuted: false,
+	duck: true
+};
 
 const clamp = (v: unknown, fallback: number) =>
 	typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
@@ -29,7 +37,8 @@ export function parseLevels(raw: string | null): SoundLevels {
 			film: clamp(v.film, DEFAULTS.film),
 			filmMuted: v.filmMuted === true,
 			voice: clamp(v.voice, DEFAULTS.voice),
-			voiceMuted: v.voiceMuted === true
+			voiceMuted: v.voiceMuted === true,
+			duck: v.duck !== false
 		};
 	} catch {
 		return { ...DEFAULTS };
@@ -41,6 +50,7 @@ export class RoomSound {
 	filmMuted = $state(DEFAULTS.filmMuted);
 	voice = $state(DEFAULTS.voice);
 	voiceMuted = $state(DEFAULTS.voiceMuted);
+	duck = $state(DEFAULTS.duck);
 
 	constructor() {
 		let saved: string | null = null;
@@ -60,7 +70,8 @@ export class RoomSound {
 					film: this.film,
 					filmMuted: this.filmMuted,
 					voice: this.voice,
-					voiceMuted: this.voiceMuted
+					voiceMuted: this.voiceMuted,
+					duck: this.duck
 				})
 			);
 		} catch {

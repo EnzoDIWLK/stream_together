@@ -15,6 +15,7 @@
 	import FilmOverlay from '#lib/room/FilmOverlay.svelte';
 	import SoundControls from '#lib/room/SoundControls.svelte';
 	import { RoomSound, applyLevel } from '#lib/room/sound.svelte.js';
+	import { FilmDucker } from '#lib/room/ducking.svelte.js';
 	import { subtitleUrl } from '#lib/sync/subtitles.js';
 	import { invalidateAll } from '$app/navigation';
 	import FilmPicker from '#lib/films/FilmPicker.svelte';
@@ -122,8 +123,24 @@
 
 	/** This person's own mix: film and voices, each with its own level. */
 	const sound = new RoomSound();
+	// The film gets quieter while someone on the call talks (when that's switched on).
+	const ducker = new FilmDucker();
 	$effect(() => {
-		if (video) applyLevel(video, sound.film, sound.filmMuted);
+		ducker.watch(Object.values(call.remoteStreams), sound.duck && !sound.voiceMuted);
+	});
+	$effect(() => {
+		// Audio can only start after a click or key press.
+		const wake = () => ducker.resume();
+		window.addEventListener('pointerdown', wake);
+		window.addEventListener('keydown', wake);
+		return () => {
+			window.removeEventListener('pointerdown', wake);
+			window.removeEventListener('keydown', wake);
+			ducker.stop();
+		};
+	});
+	$effect(() => {
+		if (video) applyLevel(video, sound.film * ducker.factor, sound.filmMuted);
 	});
 	const voiceLabel = $derived(
 		data.kind === 'private' && data.partnerName

@@ -71,6 +71,8 @@
 	"sound_unmute": "Unmute: {what}",
 	"sound_on": "On",
 	"sound_off": "Muted",
+	"sound_duck": "Lower the film when someone talks",
+	"sound_duck_hint": "The film drops to 40% while a voice comes through, then comes back.",
 	"sound_ios_hint": "On iPhone and iPad, the side buttons set the volume. Here you can mute the film or the voices.",
 	"nav_space": "Your space",
 	"nav_signin": "Sign in",
