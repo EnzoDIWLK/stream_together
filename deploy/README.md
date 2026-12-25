@@ -37,6 +37,12 @@ its `media` folder (large, and easy to upload again, so you may leave them out).
 [docs/server-guide.md](../docs/server-guide.md#12-backups) has a backup script, a cron line and
 how to restore.
 
+## Updates
+
+Pushes to `main` that pass CI can deploy themselves: run `./setup-github-deploy.sh` once and add
+the four secrets it prints to GitHub ([server guide, step 13](../docs/server-guide.md#13-updates)).
+By hand: `./deploy.sh deploy "$(git rev-parse origin/main)"` after `git fetch origin main`.
+
 ## Check it
 
 - `https://DOMAIN` shows the site; `https://DOMAIN/rt/health` answers `ok`.

@@ -369,6 +369,9 @@ Some notes on the end-to-end tests:
    without its secret, then checks that it answers `/health`.
 3. **End-to-end tests.** Playwright with Chromium. The report is uploaded when a test fails.
 
+`.github/workflows/deploy.yml` runs after CI succeeds on a push to `main` and deploys that commit
+to the server. It skips itself when the `DEPLOY_*` secrets aren't set.
+
 `npm run ci:local` runs job 1 in the same order. Run it before pushing.
 
 `check:deps` fails on unused files, exports or dependencies. When you stop using an export, remove
@@ -395,6 +398,6 @@ function, handle it in the server and in `room-session.svelte.ts`, and test it i
 **Change who can see a film.** Change `canWatch` or `canDelete` in `films.ts`, and add a case to
 `films.spec.ts`.
 
-**Release.** Merge to `main` with CI green, then on the server run `git pull` and
-`docker compose --env-file .env up -d --build` in `deploy/`. Migrations run on start-up. Take a
-database backup first (see `deploy/README.md`).
+**Release.** Merge to `main`. When CI passes, `.github/workflows/deploy.yml` deploys that commit
+to the server through `deploy/deploy.sh` (backup, update, rebuild, health check). Migrations run
+on start-up. Setup and manual deploys: [server guide, step 13](server-guide.md#13-updates).
