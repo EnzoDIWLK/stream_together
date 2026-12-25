@@ -104,6 +104,8 @@ test('each person sets the film and the voices to their own level', async ({
 	const level = (el: typeof film) => el.evaluate((v: HTMLVideoElement) => [v.volume, v.muted]);
 
 	await vicky.getByText('Sound', { exact: true }).click();
+	// The fake microphone "talks": keep the film from dipping while it does, to read exact levels.
+	await vicky.getByLabel('Lower the film when someone talks').uncheck();
 	await vicky.getByRole('slider', { name: 'Film sound' }).fill('30');
 	await vicky.getByRole('slider', { name: "Enzo's voice" }).fill('80');
 	await expect.poll(() => level(film)).toEqual([0.3, false]);
