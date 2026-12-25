@@ -32,3 +32,4 @@ playwright-report
 # Local database
 /data
 .e2e
+deploy/inbox/

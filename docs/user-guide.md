@@ -96,8 +96,13 @@ can use a different language. **Subtitles off** hides them.
 In your private room you can upload a film once, so it's ready for both of you:
 
 1. Choose the file and give it a title. Without a title, the file name is used.
-2. Choose **Send to {name}** and keep the page open until the upload finishes.
+2. Choose **Send to {name}**. The film goes up in small pieces, several at a time.
 3. Your partner sees it straight away, marked **Sent by you**.
+
+If the connection drops, the upload carries on by itself when it comes back. If it can't, it pauses
+and keeps everything sent so far: press **Continue upload**. You can also press **Stop upload** and
+continue later, or close the page: next time, choose the **same file** again and it continues
+from where it stopped. Unfinished uploads are kept for 2 days; **Discard** removes one sooner.
 
 Some rules apply:
 
@@ -175,6 +180,11 @@ Light and dark mode follow your device's setting.
 People whose email is listed by the site's owner as an admin see **Library** in the menu. There
 they can upload films for everyone on the site, which then appear in every movie room under **From
 the film library**. They can also remove films from the library.
+
+Big films are easier to copy to the server with a file-transfer tool (rsync, scp, or an SFTP app
+such as WinSCP), which resumes by itself. Films copied into the server's inbox folder appear under
+**Films copied to the server**: give each one a title and choose **Add to the library**. The
+[server guide](server-guide.md#adding-big-films-with-rsync-or-sftp) shows how.
 
 ## Privacy
 

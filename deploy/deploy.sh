@@ -55,6 +55,10 @@
 	git -C "$repo" reset --hard --quiet "$sha"
 
 	echo "==> Build and restart"
+	# The film inbox (see docs/server-guide.md): the site runs as another user, which must be
+	# able to move films out of it.
+	mkdir -p inbox
+	chmod a+rwx inbox
 	docker compose --env-file .env up -d --build --remove-orphans
 	docker image prune -f >/dev/null
 

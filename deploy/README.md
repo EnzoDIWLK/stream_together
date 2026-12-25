@@ -24,6 +24,7 @@ when a direct connection is impossible, the video call (about 1–2 Mbit/s per d
    ```sh
    cd deploy
    cp .env.example .env    # set DOMAIN, PUBLIC_IP, TURN_SECRET and ROOM_TICKET_SECRET (openssl rand -hex 32 each)
+   mkdir -p inbox && chmod a+rwx inbox
    docker compose --env-file .env up -d --build
    ```
 
@@ -42,6 +43,11 @@ how to restore.
 Pushes to `main` that pass CI can deploy themselves: run `./setup-github-deploy.sh` once and add
 the four secrets it prints to GitHub ([server guide, step 13](../docs/server-guide.md#13-updates)).
 By hand: `./deploy.sh deploy "$(git rev-parse origin/main)"` after `git fetch origin main`.
+
+## Big films
+
+Copy them into `deploy/inbox` (rsync, scp, SFTP), then add them on `/admin`. See the
+[server guide](../docs/server-guide.md#adding-big-films-with-rsync-or-sftp).
 
 ## Check it
 

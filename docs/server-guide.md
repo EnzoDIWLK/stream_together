@@ -229,6 +229,7 @@ Never commit `.env` or share it: anyone with these secrets can use your relay an
 Start everything:
 
 ```sh
+mkdir -p inbox && chmod a+rwx inbox    # where you'll copy big films (see step 14)
 docker compose --env-file .env up -d --build
 ```
 
@@ -374,6 +375,31 @@ Update the operating system now and then with `sudo apt update && sudo apt upgra
 reboot if it asks (`sudo reboot`). The containers start again on their own.
 
 ## 14. Everyday operations
+
+### Adding big films with rsync or SFTP
+
+Uploading through the website works and resumes after a dropped connection, but for big library
+films a file-transfer tool is even more reliable. Copy films into `~/lamplight/deploy/inbox` on the
+server, then add them on the site.
+
+From Mac, Linux or Windows (WSL), `rsync` resumes where it stopped if you run the same command
+again:
+
+```sh
+rsync --partial --progress "My Film.mp4" ubuntu@SERVER_IP:~/lamplight/deploy/inbox/
+```
+
+On Windows without a terminal, use [WinSCP](https://winscp.net): connect with SFTP to the
+server's IP as `ubuntu` with your SSH key, open `/home/ubuntu/lamplight/deploy/inbox`, and drag
+the film in. It resumes interrupted transfers too.
+
+Then open `/admin` → **Films copied to the server**, check the title and choose **Add to the
+library**. Files still being copied show **Still being copied** until they've been untouched for a
+minute. Adding a film moves it out of the inbox (a big film can take a minute, since it's copied
+into the site's storage).
+
+If **Add to the library** fails, the site may not be allowed to move files out of the folder:
+run `chmod a+rwx ~/lamplight/deploy/inbox` (automatic deploys do this for you).
 
 | Task                   | Command (in `~/lamplight/deploy`)                    |
 | ---------------------- | ---------------------------------------------------- |

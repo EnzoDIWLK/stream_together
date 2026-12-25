@@ -93,6 +93,8 @@ by `deploy/docker-compose.yml`.
 | `ADMIN_EMAILS`          | empty                               | Comma-separated emails allowed to use `/admin`.                                                       |
 | `MAX_FILM_GB`           | `20`                                | Largest single film upload.                                                                           |
 | `COUPLE_QUOTA_GB`       | `20`                                | Space each couple has for films they send each other.                                                 |
+| `FILM_INBOX_PATH`       | `inbox/` in the media folder        | Folder an admin copies films into (rsync, SFTP); listed on `/admin`.                                  |
+| `UPLOAD_CHUNK_KB`       | `8192` (8 MB)                       | Size of one piece of a resumable upload. Tests use 64.                                                |
 | `CONTACT_EMAIL`         | empty                               | Shown on the privacy page.                                                                            |
 | `SIGNUP_LIMIT_PER_HOUR` | `5`                                 | New accounts per hour per IP address. Tests raise it.                                                 |
 | `BODY_SIZE_LIMIT`       | SvelteKit default                   | Must be `Infinity` so film uploads can stream. Other routes are limited to 1 MB in `hooks.server.ts`. |
@@ -136,23 +138,24 @@ src/routes/               pages, form actions and endpoints (see below)
 
 Main routes:
 
-| Route                                        | What it is                                              |
-| -------------------------------------------- | ------------------------------------------------------- |
-| `/`                                          | Landing page                                            |
-| `/signup`, `/signin`, `/signout`             | Accounts                                                |
-| `/join/[code]`                               | Accept an invite                                        |
-| `/space`                                     | Home: windows, countdown, plans, good hours, watch list |
-| `/space/invite`                              | Invite link and QR code                                 |
-| `/space/plans`                               | All plans and the time-zone helper                      |
-| `/space/watchlist`                           | Watch list and "Watched together" history               |
-| `/space/events`                              | SSE stream of space changes                             |
-| `/room`                                      | Room chooser: private room, guest room, paste a link    |
-| `/room/[code]`                               | The movie room                                          |
-| `/room/[code]/ticket`                        | GET: a realtime ticket for a member of the room's space |
-| `/films` (POST), `/films/[id]` (GET, DELETE) | Film upload, byte-range streaming, deletion             |
-| `/admin`                                     | Film library (admins only)                              |
-| `/settings`, `/settings/export`              | Settings and the JSON data download                     |
-| `/privacy`, `/terms`                         | Legal pages                                             |
+| Route                                                                  | What it is                                                 |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `/`                                                                    | Landing page                                               |
+| `/signup`, `/signin`, `/signout`                                       | Accounts                                                   |
+| `/join/[code]`                                                         | Accept an invite                                           |
+| `/space`                                                               | Home: windows, countdown, plans, good hours, watch list    |
+| `/space/invite`                                                        | Invite link and QR code                                    |
+| `/space/plans`                                                         | All plans and the time-zone helper                         |
+| `/space/watchlist`                                                     | Watch list and "Watched together" history                  |
+| `/space/events`                                                        | SSE stream of space changes                                |
+| `/room`                                                                | Room chooser: private room, guest room, paste a link       |
+| `/room/[code]`                                                         | The movie room                                             |
+| `/room/[code]/ticket`                                                  | GET: a realtime ticket for a member of the room's space    |
+| `/films` (POST), `/films/[id]` (GET, DELETE)                           | Film upload in one request, byte-range streaming, deletion |
+| `/films/uploads`, `/films/uploads/[id]`, `/films/uploads/[id]/[index]` | Resumable uploads: start, status/finish/cancel, one piece  |
+| `/admin`                                                               | Film library (admins only)                                 |
+| `/settings`, `/settings/export`                                        | Settings and the JSON data download                        |
+| `/privacy`, `/terms`                                                   | Legal pages                                                |
 
 Shared form actions for the space pages live in `src/routes/space/actions.ts`, so Home, Plans and
 the watch list use the same code.
@@ -280,11 +283,27 @@ picture uses the remote video element (`data-remote-video`).
 
 `src/lib/server/films.ts` with the `/films` routes:
 
-- **Upload** (`POST /films`) streams the raw request body to disk, so memory stays flat, and the
-  client shows progress with XHR.
-  - `checkUpload` enforces the file type (MP4, M4V, WebM, MOV, MKV), `MAX_FILM_GB` and the couple
-    quota.
+- **Resumable upload** (`src/lib/server/uploads.ts`, client in `src/lib/films/resumable.ts`). The
+  site always uses this:
+  - `POST /films/uploads` checks the upload (`checkUpload`: type, `MAX_FILM_GB`, the couple quota
+    counting other unfinished uploads) and creates an empty file of the final size in
+    `media/uploads/`, with a small JSON record next to it.
+  - The browser sends 8 MB pieces with `PUT /films/uploads/[id]/[n]`, 4 at a time, each with its
+    SHA-256 in `X-Chunk-Sha256`. The server checks length and hash, writes the piece at its offset
+    (so order doesn't matter and nothing is joined later), and records it. Updates to one record
+    are serialised.
+  - A failed piece is retried after 1, 2, 4, 8, 15 and 30 seconds; after that the upload pauses.
+    `localStorage` remembers the upload per file (name, size, date), so choosing the same file
+    again after a reload asks `GET /films/uploads/[id]` what arrived and sends only the rest.
+  - `POST /films/uploads/[id]` checks every piece is there (or answers with the `missing` ones),
+    re-checks the quota, moves the file into the media folder and records the film. Unfinished
+    uploads are removed after 2 days without a new piece (`sweepUploads`).
   - Library uploads need an admin. Shared uploads need a space and expire after 14 days.
+- **One-request upload** (`POST /films`) streams a raw body to disk. Kept for scripts.
+- **Inbox** (`src/lib/server/inbox.ts`): video files an admin copies into `FILM_INBOX_PATH` are
+  listed on `/admin` (hidden files and files changed in the last minute are skipped as still
+  arriving) and moved into the library by the `import` action, copying across file systems when
+  the inbox is its own mount.
 - **Streaming** (`GET /films/[id]`) answers HTTP range requests (`parseRange`), so seeking works.
   `canWatch` allows library films for any signed-in user and shared films for their space only.
   Anyone else gets a 404.
@@ -336,7 +355,8 @@ this needs a shared bus such as Redis; see the launch checklist.
 - The Content-Security-Policy is set in `vite.config.ts` (`kit.csp`). Scripts come only from the
   site, with a nonce for SvelteKit's own. `media-src` allows `self blob: https:` so files and links
   play. `connect-src` adds the realtime URL.
-- `handleBodyLimit` in `hooks.server.ts` caps every request at 1 MB except `POST /films`.
+- `handleBodyLimit` in `hooks.server.ts` caps every request at 1 MB, except `POST /films` and one
+  piece of a resumable upload (`UPLOAD_CHUNK_KB` plus a little).
 - The data export (`/settings/export`) leaves out password hashes and internal ids. The import adds
   plans, films and reviews and never replaces anything.
 - The realtime service checks every message's shape and size, and answers anything it doesn't

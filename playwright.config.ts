@@ -21,7 +21,9 @@ export default defineConfig({
 				SIGNUP_LIMIT_PER_HOUR: '10000',
 				BODY_SIZE_LIMIT: 'Infinity',
 				MEDIA_PATH: '.e2e/media',
-				ADMIN_EMAILS: 'admin@example.com'
+				ADMIN_EMAILS: 'admin@example.com,uploads-admin@example.com',
+				// Small pieces, so tests can watch an upload continue after an interruption.
+				UPLOAD_CHUNK_KB: '64'
 			},
 			timeout: 120_000,
 			reuseExistingServer: !process.env.CI

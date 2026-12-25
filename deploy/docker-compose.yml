@@ -16,12 +16,15 @@ services:
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       MAX_FILM_GB: ${MAX_FILM_GB:-20}
       COUPLE_QUOTA_GB: ${COUPLE_QUOTA_GB:-20}
+      # Films copied into deploy/inbox (rsync, scp, SFTP) are listed on /admin to add to the library.
+      FILM_INBOX_PATH: /app/inbox
       # Behind Caddy: read the visitor's address from X-Forwarded-For, or every visitor would
       # share Caddy's address and the sign-in limits would lock everyone out together.
       ADDRESS_HEADER: X-Forwarded-For
       XFF_DEPTH: '1'
     volumes:
       - lamplight_data:/app/data
+      - ./inbox:/app/inbox
     expose: ['3000']
 
   realtime:

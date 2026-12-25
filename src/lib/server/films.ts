@@ -110,7 +110,8 @@ export function canDelete(film: Film, user: { coupleId: string | null; admin: bo
 	return film.coupleId === null ? user.admin : film.coupleId === user.coupleId;
 }
 
-export type UploadProblem = 'type' | 'too-large' | 'quota' | 'empty' | 'title' | 'incomplete';
+export type UploadProblem =
+	'type' | 'too-large' | 'quota' | 'empty' | 'title' | 'incomplete' | 'corrupt' | 'gone';
 
 function cleanFilmTitle(title: string, filename: string): string | null {
 	const fallback = filename.replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ');
@@ -121,7 +122,14 @@ function cleanFilmTitle(title: string, filename: string): string | null {
 /** Checks an upload before reading its body. */
 export function checkUpload(
 	db: Db,
-	input: { filename: string; size: number; title: string; coupleId: string | null },
+	input: {
+		filename: string;
+		size: number;
+		title: string;
+		coupleId: string | null;
+		/** Space already promised to other unfinished uploads of the same couple. */
+		pendingBytes?: number;
+	},
 	now = Date.now()
 ): { ok: true; mime: string; ext: string; title: string } | { ok: false; problem: UploadProblem } {
 	const ext = extname(input.filename).toLowerCase();
@@ -129,7 +137,11 @@ export function checkUpload(
 	if (!mime) return { ok: false, problem: 'type' };
 	if (!Number.isFinite(input.size) || input.size <= 0) return { ok: false, problem: 'empty' };
 	if (input.size > maxFilmBytes()) return { ok: false, problem: 'too-large' };
-	if (input.coupleId && spaceUsage(db, input.coupleId, now) + input.size > coupleQuotaBytes())
+	if (
+		input.coupleId &&
+		spaceUsage(db, input.coupleId, now) + (input.pendingBytes ?? 0) + input.size >
+			coupleQuotaBytes()
+	)
 		return { ok: false, problem: 'quota' };
 	const title = cleanFilmTitle(input.title, input.filename);
 	if (!title) return { ok: false, problem: 'title' };
@@ -180,12 +192,29 @@ export async function saveFilm(
 		return { problem: 'incomplete' };
 	}
 	await rename(partial, join(dir, file));
+	return recordFilm(db, { ...meta, id, file, size: received }, now);
+}
+
+/** Records a film whose file is already in the media folder. */
+export function recordFilm(
+	db: Db,
+	meta: {
+		id: string;
+		file: string;
+		size: number;
+		mime: string;
+		title: string;
+		coupleId: string | null;
+		userId: string;
+	},
+	now = Date.now()
+): Film {
 	const film: Film = {
-		id,
+		id: meta.id,
 		coupleId: meta.coupleId,
 		title: meta.title,
 		mime: meta.mime,
-		size: received,
+		size: meta.size,
 		uploadedBy: meta.userId,
 		createdAt: now,
 		expiresAt: meta.coupleId ? now + SHARE_DAYS * DAY : null
@@ -194,10 +223,10 @@ export async function saveFilm(
 		`INSERT INTO films (id, couple_id, title, file, mime, size, uploaded_by, created_at, expires_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	).run(
-		id,
+		film.id,
 		film.coupleId,
 		film.title,
-		file,
+		meta.file,
 		film.mime,
 		film.size,
 		film.uploadedBy,
@@ -224,8 +253,10 @@ export function sweepFilms(db: Db, now = Date.now()) {
 		(db.prepare('SELECT file FROM films').all() as Array<{ file: string }>).map((r) => r.file)
 	);
 	const dir = mediaDir();
-	for (const name of readdirSync(dir)) {
-		if (known.has(name)) continue;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		// Folders (unfinished uploads, the inbox) are looked after elsewhere.
+		if (!entry.isFile() || known.has(entry.name)) continue;
+		const name = entry.name;
 		const path = join(dir, name);
 		const old = now - statSync(path).mtimeMs > DAY;
 		if (!name.endsWith('.part') || old) {
