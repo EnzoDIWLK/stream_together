@@ -4,6 +4,7 @@ import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { db } from '#lib/server/db.js';
 import { SESSION_COOKIE, validateSession } from '#lib/server/sessions.js';
+import { chunkBytes } from '#lib/server/uploads.js';
 
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request, locale }) => {
@@ -41,13 +42,19 @@ const handleSession: Handle = ({ event, resolve }) => {
 
 /**
  * The server accepts large bodies (BODY_SIZE_LIMIT=Infinity) only so films can be uploaded.
- * Everything else keeps a small limit: 1 MB, enough for any form and a data file upload.
+ * Pieces of a resumable upload may be one chunk long; everything else keeps a small limit:
+ * 1 MB, enough for any form and a data file upload.
  */
 const SMALL_BODY = 1024 * 1024;
+const CHUNK_PATH = /^\/films\/uploads\/[^/]+\/\d+$/;
+function bodyLimit(method: string, path: string): number {
+	if (method === 'POST' && path === '/films') return Infinity;
+	if (method === 'PUT' && CHUNK_PATH.test(path)) return chunkBytes() + 64 * 1024;
+	return SMALL_BODY;
+}
 const handleBodyLimit: Handle = ({ event, resolve }) => {
 	const length = Number(event.request.headers.get('content-length') ?? 0);
-	const isFilmUpload = event.request.method === 'POST' && event.url.pathname === '/films';
-	if (!isFilmUpload && length > SMALL_BODY) {
+	if (length > bodyLimit(event.request.method, event.url.pathname)) {
 		return new Response('Request too large', { status: 413 });
 	}
 	return resolve(event);
