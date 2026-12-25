@@ -86,6 +86,18 @@ length and a few pictures from the film.
   right place by itself. If you reload the page or come back later, the film starts again where you
   left off.
 
+### Full screen
+
+**Full screen** (or a double-click on the film) shows the film, the call and the controls on the
+whole screen.
+
+- While the film plays, the controls fade out after 3 seconds. Move the mouse, tap or press a key
+  to bring them back.
+- The chat sits beside the film, like on a live stream: you can read, write and send reactions
+  without leaving full screen. The chat button hides or shows it, and **Enter** opens it with the
+  cursor in the message box. On small screens it starts hidden; new messages then appear on the
+  film for a few seconds.
+
 ### Sound
 
 Choose **Sound** under the film to set your own mix:
