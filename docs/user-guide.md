@@ -86,6 +86,29 @@ length and a few pictures from the film.
   right place by itself. If you reload the page or come back later, the film starts again where you
   left off.
 
+### Full screen
+
+**Full screen** (or a double-click on the film) shows the film, the call and the controls on the
+whole screen.
+
+- While the film plays, the controls fade out after 3 seconds. Move the mouse, tap or press a key
+  to bring them back.
+- The chat sits beside the film, like on a live stream: you can read, write and send reactions
+  without leaving full screen. The chat button hides or shows it, and **Enter** opens it with the
+  cursor in the message box. On small screens it starts hidden; new messages then appear on the
+  film for a few seconds.
+
+### Sound
+
+Choose **Sound** under the film to set your own mix:
+
+- **Film sound**: how loud the film is.
+- **{name}'s voice** (**Voices** in a guest room): how loud the people on the call are.
+
+Each has a slider and a mute button. It only changes what you hear, so you can turn the film down
+and your partner up while they keep their own settings. Your choice is remembered on this device.
+On iPhone and iPad, the side buttons set the volume, so there you get the mute buttons only.
+
 ### Subtitles
 
 Choose **Subtitles** and open a `.srt` or `.vtt` file. Only you see your subtitles, so each of you
