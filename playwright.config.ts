@@ -36,7 +36,7 @@ export default defineConfig({
 			args: [
 				'--use-fake-ui-for-media-stream',
 				'--use-fake-device-for-media-stream',
-				// A "voice" that talks for 1.5 s, then is quiet for 1.5 s, on a loop.
+				// A "voice" that talks for 1.5 s, then is quiet for 3 s, on a loop.
 				'--use-file-for-fake-audio-capture=src/routes/room/fixtures/voice.wav'
 			]
 		}
