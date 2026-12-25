@@ -78,3 +78,47 @@ test('the video call works both ways and ends for both (fake camera)', async ({
 	await expect(vicky.getByRole('button', { name: 'Start video call' })).toBeVisible();
 	await expect(vicky.locator('figure video')).toHaveCount(0);
 });
+
+test('each person sets the film and the voices to their own level', async ({
+	browser,
+	browserName
+}) => {
+	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	test.setTimeout(120_000);
+	const { enzo, vicky } = await couple(browser);
+	await openPrivateRoom(enzo);
+	await openPrivateRoom(vicky);
+	// A film sent through the server gives Vicky the player and its controls.
+	await enzo.getByLabel('Film file').setInputFiles({
+		name: 'sound-test.mp4',
+		mimeType: 'video/mp4',
+		buffer: Buffer.alloc(2048, 7)
+	});
+	await enzo.getByRole('button', { name: 'Send to Vicky' }).click();
+	await vicky.getByRole('button', { name: 'Watch sound-test' }).click();
+	await enzo.getByRole('button', { name: 'Start video call' }).click();
+	await expect(vicky.locator('[data-remote-video]')).toHaveCount(1, { timeout: 20_000 });
+
+	const film = vicky.locator('video[preload="auto"]');
+	const voice = vicky.locator('[data-remote-video]');
+	const level = (el: typeof film) => el.evaluate((v: HTMLVideoElement) => [v.volume, v.muted]);
+
+	await vicky.getByText('Sound', { exact: true }).click();
+	await vicky.getByRole('slider', { name: 'Film sound' }).fill('30');
+	await vicky.getByRole('slider', { name: "Enzo's voice" }).fill('80');
+	await expect.poll(() => level(film)).toEqual([0.3, false]);
+	await expect.poll(() => level(voice)).toEqual([0.8, false]);
+
+	await vicky.getByRole('button', { name: 'Mute: Film sound' }).click();
+	await expect.poll(() => level(film)).toEqual([0.3, true]);
+	await expect(vicky.getByRole('button', { name: 'Unmute: Film sound' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	// Remembered for next time.
+	await vicky.reload();
+	await vicky.getByRole('button', { name: 'Watch sound-test' }).click();
+	await vicky.getByText('Sound', { exact: true }).click();
+	await expect(vicky.getByRole('button', { name: 'Unmute: Film sound' })).toBeVisible();
+	await expect(vicky.getByRole('slider', { name: "Enzo's voice" })).toHaveValue('80');
+});
