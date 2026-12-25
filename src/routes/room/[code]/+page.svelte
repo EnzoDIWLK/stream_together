@@ -13,6 +13,8 @@
 	import CallTiles from '#lib/call/CallTiles.svelte';
 	import ChatPanel from '#lib/room/ChatPanel.svelte';
 	import FilmOverlay from '#lib/room/FilmOverlay.svelte';
+	import SoundControls from '#lib/room/SoundControls.svelte';
+	import { RoomSound, applyLevel } from '#lib/room/sound.svelte.js';
 	import { subtitleUrl } from '#lib/sync/subtitles.js';
 	import { invalidateAll } from '$app/navigation';
 	import FilmPicker from '#lib/films/FilmPicker.svelte';
@@ -92,6 +94,17 @@
 	let objectUrl: string | null = null;
 	let linkInput = $state('');
 	let video = $state<HTMLVideoElement | null>(null);
+
+	/** This person's own mix: film and voices, each with its own level. */
+	const sound = new RoomSound();
+	$effect(() => {
+		if (video) applyLevel(video, sound.film, sound.filmMuted);
+	});
+	const voiceLabel = $derived(
+		data.kind === 'private' && data.partnerName
+			? m.sound_voice({ name: data.partnerName })
+			: m.sound_voices()
+	);
 	let duration = $state<number | null>(null);
 	let position = $state(0);
 	/** This person's own subtitles (a blob: URL), and whether they show. */
@@ -550,6 +563,7 @@
 				{names}
 				moveLabel={m.call_move()}
 				floating={false}
+				{sound}
 			/>
 			<section
 				class="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
@@ -630,7 +644,7 @@
 					ondblclick={() => void toggleFullscreen()}
 					role="presentation"
 				>
-					<CallTiles {call} youLabel={m.call_you()} {names} moveLabel={m.call_move()} />
+					<CallTiles {call} youLabel={m.call_you()} {names} moveLabel={m.call_move()} {sound} />
 					<FilmOverlay {session} />
 					{#if bufferText}
 						<p
@@ -722,6 +736,7 @@
 								? m.sync_catching()
 								: m.sync_waiting()}
 					</span>
+					<SoundControls {sound} {voiceLabel} />
 					<input
 						id="subs-file"
 						type="file"

@@ -86,6 +86,17 @@ length and a few pictures from the film.
   right place by itself. If you reload the page or come back later, the film starts again where you
   left off.
 
+### Sound
+
+Choose **Sound** under the film to set your own mix:
+
+- **Film sound**: how loud the film is.
+- **{name}'s voice** (**Voices** in a guest room): how loud the people on the call are.
+
+Each has a slider and a mute button. It only changes what you hear, so you can turn the film down
+and your partner up while they keep their own settings. Your choice is remembered on this device.
+On iPhone and iPad, the side buttons set the volume, so there you get the mute buttons only.
+
 ### Subtitles
 
 Choose **Subtitles** and open a `.srt` or `.vtt` file. Only you see your subtitles, so each of you
