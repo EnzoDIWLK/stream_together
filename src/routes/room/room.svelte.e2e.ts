@@ -248,7 +248,7 @@ test('the film gets quieter while the other person talks, unless switched off', 
 	await enzo.getByLabel('Film file').setInputFiles('src/routes/room/fixtures/test-film.mp4');
 	await enzo.getByRole('button', { name: 'Send to Vicky' }).click();
 	await vicky.getByRole('button', { name: 'Watch test-film' }).click();
-	// Enzo's fake microphone "talks" for 1.5 s, then is quiet for 1.5 s (fixtures/voice.wav).
+	// Enzo's fake microphone "talks" for 1.5 s, then is quiet for 3 s (fixtures/voice.wav).
 	await enzo.getByRole('button', { name: 'Start video call' }).click();
 	await expect(vicky.locator('[data-remote-video]')).toHaveCount(1, { timeout: 20_000 });
 
@@ -256,7 +256,7 @@ test('the film gets quieter while the other person talks, unless switched off', 
 	/** The film's volume, sampled for a few seconds. */
 	const volumes = async () => {
 		const seen: number[] = [];
-		for (let i = 0; i < 40; i++) {
+		for (let i = 0; i < 50; i++) {
 			seen.push(await film.evaluate((v: HTMLVideoElement) => v.volume));
 			await vicky.waitForTimeout(100);
 		}
