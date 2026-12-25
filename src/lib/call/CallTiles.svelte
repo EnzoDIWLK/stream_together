@@ -12,9 +12,11 @@
 		floating?: boolean;
 		/** This person's sound settings: how loud the others' voices are. */
 		sound?: RoomSound;
+		/** "Just us": the others fill the space, your own picture sits small in a corner. */
+		stage?: boolean;
 	}
 
-	let { call, youLabel, names, moveLabel, floating = true, sound }: Props = $props();
+	let { call, youLabel, names, moveLabel, floating = true, sound, stage = false }: Props = $props();
 
 	/** Keeps a voice at the chosen level; runs again whenever the level changes. */
 	const voiceLevel = (el: HTMLVideoElement) => {
@@ -127,7 +129,9 @@
 						? 'cursor-grabbing'
 						: 'cursor-grab motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out'
 				}`
-			: 'flex flex-wrap gap-3'}
+			: stage
+				? `relative grid h-full w-full content-center gap-3 p-3 ${remotes.length > 1 ? 'sm:grid-cols-2' : ''}`
+				: 'flex flex-wrap gap-3'}
 		style={floating ? `transform: translate(${pos.x}px, ${pos.y}px)` : undefined}
 		onpointerdown={down}
 		onpointermove={move}
@@ -163,13 +167,15 @@
 			<figure
 				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--blush-300)] shadow-lg {floating
 					? ''
-					: 'w-48'}"
+					: stage
+						? 'mx-auto max-h-full w-full max-w-[min(100%,calc((100vh-12rem)*16/9))]'
+						: 'w-48'}"
 			>
 				<video
 					{@attach playStream(stream)}
 					{@attach voiceLevel}
 					data-remote-video
-					class="pointer-events-none aspect-[4/3] w-full object-cover"
+					class="pointer-events-none w-full object-cover {stage ? 'aspect-video' : 'aspect-[4/3]'}"
 					autoplay
 					playsinline
 				></video>
@@ -180,9 +186,13 @@
 		{/each}
 		{#if call.localStream}
 			<figure
-				class="relative m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--sage-400)] shadow-lg {floating
-					? ''
-					: 'w-48'}"
+				class="m-0 overflow-hidden rounded-xl border-2 border-[var(--linen-50)] bg-[var(--sage-400)] shadow-lg {floating
+					? 'relative'
+					: stage
+						? remotes.length
+							? 'absolute right-5 bottom-5 w-[clamp(96px,20%,220px)]'
+							: 'relative mx-auto w-full max-w-xl'
+						: 'relative w-48'}"
 			>
 				<video
 					bind:this={localVideo}
