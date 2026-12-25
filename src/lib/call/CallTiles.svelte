@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { CallSession } from './call-session.svelte';
+	import { applyLevel, type RoomSound } from '#lib/room/sound.svelte.js';
 
 	interface Props {
 		call: CallSession;
@@ -9,9 +10,16 @@
 		moveLabel: string;
 		/** Floating over the film (draggable to a corner) or laid out in the page. */
 		floating?: boolean;
+		/** This person's sound settings: how loud the others' voices are. */
+		sound?: RoomSound;
 	}
 
-	let { call, youLabel, names, moveLabel, floating = true }: Props = $props();
+	let { call, youLabel, names, moveLabel, floating = true, sound }: Props = $props();
+
+	/** Keeps a voice at the chosen level; runs again whenever the level changes. */
+	const voiceLevel = (el: HTMLVideoElement) => {
+		if (sound) applyLevel(el, sound.voice, sound.voiceMuted);
+	};
 
 	/** Plays a camera stream in a <video> as soon as it is on the page. */
 	const playStream = (stream: MediaStream) => (el: HTMLVideoElement) => {
@@ -159,6 +167,7 @@
 			>
 				<video
 					{@attach playStream(stream)}
+					{@attach voiceLevel}
 					data-remote-video
 					class="pointer-events-none aspect-[4/3] w-full object-cover"
 					autoplay
