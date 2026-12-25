@@ -48,6 +48,7 @@
 	"call_camera_off": "Turn camera off",
 	"call_camera_on": "Turn camera on",
 	"call_connecting": "Connecting the call…",
+	"call_reconnecting": "The connection dropped. Reconnecting the call…",
 	"call_waiting": "Your camera is on. The call starts when your partner joins.",
 	"call_failed": "The call couldn't connect. Check your network; it keeps trying.",
 	"call_denied": "Your browser blocked the camera and microphone. Click the camera icon at the right of the address bar, choose Allow, then click Start video call again.",

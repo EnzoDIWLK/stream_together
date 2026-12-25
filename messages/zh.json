@@ -48,6 +48,7 @@
 	"call_camera_off": "关闭摄像头",
 	"call_camera_on": "打开摄像头",
 	"call_connecting": "正在连接通话…",
+	"call_reconnecting": "连接断了，正在重新连接通话…",
 	"call_waiting": "摄像头已打开，对方加入后通话自动开始。",
 	"call_failed": "通话无法连接。请检查网络，系统会继续尝试。",
 	"call_denied": "浏览器阻止了摄像头和麦克风。请点击地址栏右侧的摄像头图标，选择“允许”，然后再次点击“开始视频通话”。",
