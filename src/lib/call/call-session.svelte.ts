@@ -80,6 +80,11 @@ export class CallSession {
 	problem = $state<MediaProblem | null>(null);
 	/** Id of the person who ended the call for everyone (private rooms), until a new call starts. */
 	endedBy = $state<string | null>(null);
+	/**
+	 * "Just us": the film is paused and unloaded on every side, so the whole connection goes to
+	 * the call, which then sends a sharper picture and richer sound.
+	 */
+	focus = $state(false);
 
 	#room: RoomSession;
 	#options: CallOptions;
@@ -142,6 +147,7 @@ export class CallSession {
 		this.cameraOn = true;
 		this.#watchTracks(stream);
 		this.#remember(true);
+		if (this.focus) void this.#applyQuality();
 		// Send our camera on connections that already carry someone else's, and open the rest.
 		for (const link of this.#links.values()) this.#send(link);
 		this.peersChanged(this.#present);
@@ -163,6 +169,42 @@ export class CallSession {
 	leave() {
 		if (this.localStream || this.#links.size) this.#signal(null, { kind: 'leave' });
 		this.#endLocally();
+	}
+
+	/** Turns "Just us" on or off, for everyone in the room. */
+	setFocus(on: boolean) {
+		if (this.focus === on) return;
+		this.focus = on;
+		this.#signal(null, { kind: 'focus', on });
+		void this.#applyQuality();
+	}
+
+	/**
+	 * Picture and sound quality: normal while the film shares the connection, higher in
+	 * "Just us" (720p at 30 fps up to 2.5 Mbit/s, and fuller sound).
+	 */
+	async #applyQuality() {
+		const high = this.focus;
+		const video = this.localStream?.getVideoTracks()[0];
+		await video
+			?.applyConstraints(
+				high
+					? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
+					: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 } }
+			)
+			.catch(() => undefined);
+		for (const link of this.#links.values()) {
+			for (const sender of link.pc.getSenders()) {
+				const kind = sender.track?.kind;
+				if (!kind) continue;
+				const params = sender.getParameters();
+				if (!params.encodings?.length) continue; // not negotiated yet: done once connected
+				for (const encoding of params.encodings) {
+					encoding.maxBitrate = high ? (kind === 'video' ? 2_500_000 : 96_000) : undefined;
+				}
+				await sender.setParameters(params).catch(() => undefined);
+			}
+		}
 	}
 
 	toggleMic() {
@@ -315,11 +357,14 @@ export class CallSession {
 			if (state === 'connected') {
 				link.wasConnected = true;
 				link.health.rebuilds = 0;
+				if (this.focus) void this.#applyQuality();
 			}
 			if (state === 'failed') this.#check();
 			this.#updateStatus();
 		});
 		this.#send(link);
+		// Someone arriving learns that the room is in "Just us".
+		if (this.focus && this.#present.includes(id)) this.#signal(id, { kind: 'focus', on: true });
 		return link;
 	}
 
@@ -439,6 +484,13 @@ export class CallSession {
 		if (signal.kind === 'leave') {
 			this.#close(from);
 			this.#updateStatus();
+			return;
+		}
+		if (signal.kind === 'focus') {
+			if (this.focus !== signal.on) {
+				this.focus = signal.on;
+				void this.#applyQuality();
+			}
 			return;
 		}
 		const me = this.#room.me?.id;

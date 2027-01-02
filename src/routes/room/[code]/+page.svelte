@@ -352,6 +352,13 @@
 
 	/** Reports the film right away, then again once its fingerprints are computed. */
 	async function checkFilm() {
+		// Coming back from "Just us": same film, just reloaded. Put it back at the shared position.
+		if (restoring) {
+			restoring = false;
+			duration = video?.duration ?? duration;
+			session.attach(video);
+			return;
+		}
 		const current = src;
 		duration = video?.duration ?? null;
 		if (!current || !duration) return;
@@ -386,7 +393,7 @@
 	// Keeps the seek bar moving without touching the video itself.
 	$effect(() => {
 		const id = setInterval(() => {
-			if (video) position = video.currentTime;
+			if (video && !unloaded) position = video.currentTime;
 			else if (session.anchor) position = expectedPosition(session.anchor, session.sharedNow());
 		}, 250);
 		return () => clearInterval(id);
@@ -400,6 +407,28 @@
 	});
 
 	const playing = $derived(session.anchor?.playing ?? false);
+
+	// "Just us": the film pauses for everyone and stops loading, so the whole connection goes to
+	// the call. Only films loaded over the network need unloading; a file on the device costs nothing.
+	const networkFilm = $derived(!!src && !src.startsWith('blob:'));
+	const unloaded = $derived(call.focus && networkFilm);
+	let restoring = false;
+	let wasUnloaded = false;
+	$effect(() => {
+		if (!video) return;
+		if (unloaded && !wasUnloaded) {
+			wasUnloaded = true;
+			video.pause();
+			video.load(); // the src is gone: this stops the download
+		} else if (!unloaded && wasUnloaded) {
+			wasUnloaded = false;
+			restoring = true;
+		}
+	});
+	function setJustUs(on: boolean) {
+		if (on && playing) session.pause();
+		call.setFocus(on);
+	}
 	const controlsHidden = $derived(
 		fullscreen && idle && playing && !overControls && !focusInControls && !menuOpen
 	);
@@ -761,11 +790,50 @@
 					<div
 						class="relative overflow-hidden bg-black {fullscreen
 							? 'min-h-0 flex-1'
-							: 'rounded-xl'} {controlsHidden ? 'cursor-none' : ''}"
+							: 'rounded-xl'} {controlsHidden ? 'cursor-none' : ''} {call.focus && !fullscreen
+							? 'min-h-[min(75vh,640px)]'
+							: ''}"
 						ondblclick={() => void toggleFullscreen()}
 						role="presentation"
 					>
-						<CallTiles {call} youLabel={m.call_you()} {names} moveLabel={m.call_move()} {sound} />
+						{#if call.focus}
+							<div class="absolute inset-0 z-[5] flex flex-col bg-black" aria-live="polite">
+								<div class="min-h-0 flex-1">
+									<CallTiles
+										{call}
+										youLabel={m.call_you()}
+										{names}
+										moveLabel={m.call_move()}
+										floating={false}
+										stage
+										{sound}
+									/>
+								</div>
+								<div
+									class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 pt-1 pb-3 text-center text-sm text-on-band-muted"
+								>
+									<span>{m.justus_text()}</span>
+									{#if call.status === 'off' || call.status === 'denied'}
+										<button
+											type="button"
+											class="rounded-full bg-[var(--color-text-on-band)] px-4 py-2 text-sm font-semibold text-[var(--color-bg-band)]"
+											onclick={() => void call.start()}
+										>
+											{m.call_start()}
+										</button>
+									{/if}
+									<button
+										type="button"
+										class="rounded-full border-[1.5px] border-[var(--color-border-on-band)] px-4 py-2 text-sm font-semibold text-on-band"
+										onclick={() => setJustUs(false)}
+									>
+										{m.justus_back()}
+									</button>
+								</div>
+							</div>
+						{:else}
+							<CallTiles {call} youLabel={m.call_you()} {names} moveLabel={m.call_move()} {sound} />
+						{/if}
 						<FilmOverlay {session} showChat={!(fullscreen && chatOpen)} />
 						{#if bufferText}
 							<p
@@ -777,7 +845,7 @@
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video
 							bind:this={video}
-							{src}
+							src={unloaded ? undefined : src}
 							class={fullscreen ? 'h-full w-full object-contain' : 'aspect-video w-full'}
 							playsinline
 							preload="auto"
@@ -823,7 +891,7 @@
 							class="flex size-11 items-center justify-center rounded-full bg-[var(--color-text-on-band)] text-[var(--color-bg-band)]"
 							aria-label={playing ? m.pause() : m.play()}
 							onclick={() => session.toggle()}
-							disabled={session.status !== 'connected' || (blocked && !playing)}
+							disabled={session.status !== 'connected' || (blocked && !playing) || call.focus}
 						>
 							{#if playing}
 								<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -851,7 +919,7 @@
 							step="1"
 							value={position}
 							onchange={(e) => session.seek(Number(e.currentTarget.value))}
-							disabled={!duration || session.status !== 'connected' || blocked}
+							disabled={!duration || session.status !== 'connected' || blocked || call.focus}
 						/>
 						<span class="text-sm text-on-band-muted tabular-nums">
 							{formatPosition(position)} / {formatPosition(duration ?? 0)}
@@ -869,6 +937,30 @@
 									? m.sync_catching()
 									: m.sync_waiting()}
 						</span>
+						<button
+							type="button"
+							class="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold {call.focus
+								? 'border-transparent bg-[var(--color-text-on-band)] text-[var(--color-bg-band)]'
+								: 'border-[var(--color-border-on-band)] text-on-band'}"
+							aria-pressed={call.focus}
+							title={m.justus_hint()}
+							onclick={() => setJustUs(!call.focus)}
+						>
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M15 10l4.5-3v10L15 14" /><rect x="3" y="6" width="12" height="12" rx="2" />
+							</svg>
+							{m.justus_button()}
+						</button>
 						<SoundControls {sound} {voiceLabel} />
 						<input
 							id="subs-file"

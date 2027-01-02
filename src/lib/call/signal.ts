@@ -16,7 +16,9 @@ type Body =
 	/** Leaves without ending it for the others: closing or reloading the page. */
 	| { kind: 'leave' }
 	/** "Our connection is stuck: let's both start a new one." */
-	| { kind: 'reset' };
+	| { kind: 'reset' }
+	/** "Just us" mode on or off for everyone: the film pauses and the call gets the connection. */
+	| { kind: 'focus'; on: boolean };
 
 export type CallSignal = Body & { from?: string };
 
@@ -29,6 +31,8 @@ export function parseSignal(data: unknown): CallSignal | null {
 	const o = data as Record<string, unknown>;
 	if (o.kind === 'hangup' || o.kind === 'leave' || o.kind === 'reset')
 		return { kind: o.kind, ...instanceOf(o) };
+	if (o.kind === 'focus' && typeof o.on === 'boolean')
+		return { kind: 'focus', on: o.on, ...instanceOf(o) };
 	if (o.kind === 'description' && typeof o.description === 'object' && o.description !== null) {
 		const d = o.description as Record<string, unknown>;
 		if (

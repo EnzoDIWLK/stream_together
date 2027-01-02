@@ -156,6 +156,17 @@ In the movie room you can start a video call to see each other while you watch.
 - On a phone, **Picture in picture** keeps your partner's video in a small window while you use
   other apps.
 
+### Just us
+
+**Just us**, under the film, is for when you'd rather just see each other than watch:
+
+- the film pauses for both of you and stops loading, so the whole connection goes to the call;
+- your partner fills the player, with your own picture small in a corner;
+- the call sends a sharper picture (up to 720p) and fuller sound.
+
+It switches on and off for both of you at once. **Back to the film** returns to the film at the
+same moment it paused; press play when you're ready.
+
 ## Chat, reactions and the countdown
 
 - **Chat.** Write in the chat panel. New messages also appear over the film for a few seconds.

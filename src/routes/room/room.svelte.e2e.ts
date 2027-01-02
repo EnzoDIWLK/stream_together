@@ -273,3 +273,51 @@ test('the film gets quieter while the other person talks, unless switched off', 
 	await vicky.waitForTimeout(1_500);
 	expect(Math.min(...(await volumes()))).toBe(1);
 });
+
+test('"Just us" pauses and unloads the film for both, and gives the call the whole screen', async ({
+	browser,
+	browserName
+}) => {
+	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	test.setTimeout(120_000);
+	const { enzo, vicky } = await couple(browser);
+	await openPrivateRoom(enzo);
+	await openPrivateRoom(vicky);
+	await enzo.getByLabel('Film file').setInputFiles('src/routes/room/fixtures/test-film.mp4');
+	await enzo.getByRole('button', { name: 'Send to Vicky' }).click();
+	await enzo.getByRole('button', { name: 'Watch test-film' }).click();
+	await vicky.getByRole('button', { name: 'Watch test-film' }).click();
+	await enzo.getByRole('button', { name: 'Start video call' }).click();
+	await expect(vicky.locator('[data-remote-video]')).toHaveCount(1, { timeout: 20_000 });
+
+	await vicky.getByRole('button', { name: 'Just us' }).click();
+	for (const page of [enzo, vicky]) {
+		await expect(page.getByRole('button', { name: 'Back to the film' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Just us' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		// The film isn't loading any more, and can't be played until "Back to the film".
+		await expect
+			.poll(() => page.locator('video[preload="auto"]').evaluate((v) => v.getAttribute('src')))
+			.toBeNull();
+		await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
+	}
+	const filmRequests: string[] = [];
+	const record = (request: { url: () => string }) => {
+		if (/\/films\/[A-Za-z0-9_-]+$/.test(request.url())) filmRequests.push(request.url());
+	};
+	enzo.on('request', record);
+	vicky.on('request', record);
+	await enzo.waitForTimeout(2_000);
+	expect(filmRequests).toEqual([]);
+
+	await enzo.getByRole('button', { name: 'Back to the film' }).click();
+	for (const page of [enzo, vicky]) {
+		await expect(page.getByRole('button', { name: 'Back to the film' })).toHaveCount(0);
+		await expect
+			.poll(() => page.locator('video[preload="auto"]').evaluate((v) => v.getAttribute('src')))
+			.toMatch(/^\/films\//);
+		await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 });
+	}
+});
