@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getSpace, signUp } from './accounts';
+import { fileFingerprint } from '#lib/sync/fingerprint.js';
 import { openDb, type Db } from './db';
 import {
 	canDelete,
@@ -13,6 +14,8 @@ import {
 	isAdmin,
 	libraryFilms,
 	mediaDir,
+	downloadHeader,
+	filmFingerprint,
 	parseRange,
 	saveFilm,
 	spaceFilms,
@@ -133,5 +136,31 @@ describe('film uploads', () => {
 		expect(parseRange('bytes=-10', 100)).toEqual({ start: 90, end: 99 });
 		expect(parseRange('bytes=200-', 100)).toBe('invalid');
 		expect(parseRange(null, 100)).toBeNull();
+	});
+});
+
+describe('downloads', () => {
+	it('saves a film under its title, whatever the characters', () => {
+		expect(downloadHeader({ title: 'Spirited Away', file: 'abc.mp4' })).toBe(
+			`attachment; filename="Spirited Away.mp4"; filename*=UTF-8''Spirited%20Away.mp4`
+		);
+		expect(downloadHeader({ title: '花样年华', file: 'abc.mkv' })).toBe(
+			`attachment; filename="____.mkv"; filename*=UTF-8''%E8%8A%B1%E6%A0%B7%E5%B9%B4%E5%8D%8E.mkv`
+		);
+		// Nothing that ends the header early or isn't allowed in a file name.
+		expect(downloadHeader({ title: 'A "b"\r\nX: 1/2?', file: 'abc.mp4' })).toBe(
+			`attachment; filename="A b X 1 2.mp4"; filename*=UTF-8''A%20b%20X%201%202.mp4`
+		);
+		expect(downloadHeader({ title: '???', file: 'abc.mp4' })).toContain('filename="film.mp4"');
+	});
+
+	it('gives a film the fingerprint of its downloaded copy, small or large', async () => {
+		for (const size of [5000, 4 * 1024 * 1024 + 123]) {
+			const bytes = Uint8Array.from({ length: size }, (_, i) => (i * 31) % 251);
+			writeFileSync(join(mediaDir(), 'copy.mp4'), bytes);
+			expect(await filmFingerprint({ file: 'copy.mp4', size })).toBe(
+				await fileFingerprint(new Blob([bytes]))
+			);
+		}
 	});
 });

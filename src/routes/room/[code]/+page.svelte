@@ -6,7 +6,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { RoomSession, realtimeUrl } from '#lib/sync/room-session.svelte.js';
 	import { expectedPosition } from '#lib/sync/playback.js';
-	import { compareFilms, fileFingerprint, type FilmPrint } from '#lib/sync/fingerprint.js';
+	import { compareFilms, fileFingerprint } from '#lib/sync/fingerprint.js';
 	import { captureFramePrints } from '#lib/sync/frames.js';
 	import { formatPosition } from '#lib/time/format.js';
 	import { CallSession } from '#lib/call/call-session.svelte.js';
@@ -90,7 +90,7 @@
 	/** A film streamed from this server (library or shared), when one is picked. */
 	let serverFilm: Film | null = null;
 
-	/** Plays a film from the server. Both sides get the same fingerprint for the same film. */
+	/** Plays a film from the server. */
 	function pickServerFilm(film: Film) {
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
 		objectUrl = null;
@@ -100,13 +100,10 @@
 		override = false;
 	}
 
-	async function serverFingerprint(film: Film): Promise<string> {
-		const digest = await crypto.subtle.digest(
-			'SHA-256',
-			new TextEncoder().encode(`lamplight-film:${film.id}`)
-		);
-		const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-		return `${film.size}:${hex}`;
+	/** The server reads it from the file, so a downloaded copy counts as the same file. */
+	async function serverFingerprint(film: Film): Promise<string | null> {
+		const response = await fetch(`/films/${film.id}/fingerprint`).catch(() => null);
+		return response?.ok ? response.text() : null;
 	}
 
 	// A film your partner shares while you're in the room shows up without reloading.
@@ -432,13 +429,12 @@
 	const controlsHidden = $derived(
 		fullscreen && idle && playing && !overControls && !focusInControls && !menuOpen
 	);
-	const noFilm: FilmPrint = { duration: null, checking: false, fingerprint: null, frames: null };
-	/** My film compared with each person's who has opened theirs. */
+	/** My film, once I've opened one, compared with each person's who has opened theirs. */
 	const filmChecks = $derived(
 		session.peers.flatMap((p) => {
 			const theirs = session.peerMedia[p.id];
-			return theirs?.ready
-				? [{ id: p.id, result: compareFilms(session.myMedia ?? noFilm, theirs) }]
+			return theirs?.ready && session.myMedia?.ready
+				? [{ id: p.id, result: compareFilms(session.myMedia, theirs) }]
 				: [];
 		})
 	);

@@ -146,6 +146,7 @@ Main routes:
 | `/space`                                                               | Home: windows, countdown, plans, good hours, watch list    |
 | `/space/invite`                                                        | Invite link and QR code                                    |
 | `/space/plans`                                                         | All plans and the time-zone helper                         |
+| `/space/films`                                                         | Films on the server, with download buttons                 |
 | `/space/watchlist`                                                     | Watch list and "Watched together" history                  |
 | `/space/events`                                                        | SSE stream of space changes                                |
 | `/room`                                                                | Room chooser: private room, guest room, paste a link       |
@@ -266,8 +267,8 @@ way; the Svelte class only wires events.
    88 % of the film. Hashes within 12 bits count as the same picture, so the same film re-encoded
    still matches.
 
-For films on the server, the file fingerprint is derived from the film id
-(`size:sha256('lamplight-film:'+id)`), so both sides match without reading the file. Video links
+For films on the server, the room asks `GET /films/[id]/fingerprint`, which computes the same file
+fingerprint from the stored file, so a downloaded copy and the streamed film count as the same file. Video links
 without CORS can't be drawn to a canvas; the room then says the pictures couldn't be compared and
 offers **Play anyway**.
 
@@ -322,6 +323,9 @@ The call keeps itself alive (`call-session.svelte.ts`, rules in `health.ts`):
 - **Streaming** (`GET /films/[id]`) answers HTTP range requests (`parseRange`), so seeking works.
   `canWatch` allows library films for any signed-in user and shared films for their space only.
   Anyone else gets a 404.
+- **Download** (`GET /films/[id]?download`) is the same response with a `Content-Disposition` that
+  saves the film under its title. The `ETag` and `If-Range` let browsers resume an interrupted
+  download. The buttons are on `/space/films`.
 - **Deletion:** `canDelete` lets an admin delete library films and either partner delete a shared
   film. `sweepFilmsSometimes` removes expired films and leftover files.
 
