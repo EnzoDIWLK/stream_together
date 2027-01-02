@@ -10,8 +10,10 @@
 	 */
 	interface Props {
 		session: RoomSession;
+		/** Off when the chat is already shown beside the film. */
+		showChat?: boolean;
 	}
-	let { session }: Props = $props();
+	let { session, showChat = true }: Props = $props();
 
 	interface Floating {
 		id: number;
@@ -51,7 +53,7 @@
 		<span class="lamp-float absolute bottom-6 text-4xl" style:right="{f.left}%">{f.emoji}</span>
 	{/each}
 	<div class="absolute bottom-14 left-3 flex max-w-[70%] flex-col items-start gap-1.5">
-		{#each recent as line (line.id)}
+		{#each showChat ? recent : [] as line (line.id)}
 			<span class="lamp-fade rounded-lg bg-black/65 px-3 py-1.5 text-body-s text-white">
 				<strong class="font-semibold">{line.name}</strong>
 				{line.text}

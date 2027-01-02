@@ -17,6 +17,14 @@ describe('parseSignal', () => {
 		});
 		expect(parseSignal({ kind: 'hangup' })).toEqual({ kind: 'hangup' });
 	});
+	it('keeps the sender page id, and knows leaving from ending', () => {
+		expect(parseSignal({ kind: 'leave', from: 'page1' })).toEqual({ kind: 'leave', from: 'page1' });
+		expect(parseSignal({ kind: 'reset', from: 'page2' })).toEqual({ kind: 'reset', from: 'page2' });
+		expect(
+			parseSignal({ kind: 'description', description: { type: 'answer', sdp: 'v=0' }, from: 'p' })
+		).toMatchObject({ from: 'p' });
+		expect(parseSignal({ kind: 'hangup', from: 'x'.repeat(100) })).toEqual({ kind: 'hangup' });
+	});
 	it('rejects anything else', () => {
 		expect(parseSignal(null)).toBeNull();
 		expect(

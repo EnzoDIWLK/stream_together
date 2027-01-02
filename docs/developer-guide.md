@@ -129,7 +129,7 @@ src/lib/server/           server-only code: db, auth, sessions, accounts, togeth
 src/lib/sync/             shared clock, playback maths, room session, fingerprints, subtitles
 src/lib/call/             WebRTC call session and its floating tiles
 src/lib/films/            upload and picker components
-src/lib/room/             chat panel and the overlay over the film
+src/lib/room/             chat panel, the overlay over the film, and each person's sound mix
 src/lib/time/             dual time, formats, sun position, zone coordinates (generated)
 src/lib/ui/               shared components (Field, Window, Sky) and class helpers
 src/lib/styles/           design tokens (light and dark)
@@ -278,6 +278,21 @@ with signalling relayed by the realtime service (`signal.ts`). ICE servers come 
 message. TURN credentials are an HMAC of an expiry time with `TURN_SECRET`, the standard coturn REST
 scheme. `CallTiles.svelte` draws movable tiles, which also work with the keyboard. Picture in
 picture uses the remote video element (`data-remote-video`).
+
+The call keeps itself alive (`call-session.svelte.ts`, rules in `health.ts`):
+
+- Every signal carries `from`, a random id per page. A message from a new id means the other
+  person reloaded, so the old connection is replaced instead of patched.
+- A person missing from the room (their site connection dropped) keeps a working call; the
+  connection is closed only if it's also dead after 10 s.
+- Every 2 s each connection is checked: "disconnected" for 3 s or "failed" restarts ICE (at
+  most every 8 s); still down after 20 s, or a negotiation stuck for 15 s, rebuilds the
+  connection on both sides (a `reset` signal), backing off 15 s, 30 s, 60 s, then 2 minutes.
+- `leave` (page closed or reloaded) is different from `hangup` (End call): only `hangup` ends
+  a private room's call for both. `sessionStorage` remembers that the camera was on, so after a
+  reload the call starts again by itself.
+- A camera or microphone track that ends is fetched again and swapped in with `replaceTrack`,
+  without renegotiating.
 
 ## Films on the server
 
