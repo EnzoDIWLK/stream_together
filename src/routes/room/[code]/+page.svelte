@@ -24,7 +24,32 @@
 	const code = $derived(page.params.code ?? '');
 	let { data }: PageProps = $props();
 	const session = new RoomSession();
-	const call = new CallSession(session, { endForEveryone: () => data.kind === 'private' });
+	const call = new CallSession(session, {
+		endForEveryone: () => data.kind === 'private',
+		rememberKey: `lamplight-call:${page.params.code ?? ''}`
+	});
+
+	// After a reload, a call that was on in this tab comes back by itself.
+	let resumeTried = false;
+	$effect(() => {
+		if (session.status !== 'connected' || resumeTried) return;
+		resumeTried = true;
+		if (call.wantsResume && call.status === 'off') void call.start();
+	});
+	// Leaving or reloading the page leaves the call without ending it for the others, and a tab
+	// coming back to the front checks its connections at once.
+	$effect(() => {
+		const leave = () => call.leave();
+		const visible = () => {
+			if (document.visibilityState === 'visible') call.checkNow();
+		};
+		window.addEventListener('pagehide', leave);
+		document.addEventListener('visibilitychange', visible);
+		return () => {
+			window.removeEventListener('pagehide', leave);
+			document.removeEventListener('visibilitychange', visible);
+		};
+	});
 
 	// Start, restart or end call connections as people arrive, reconnect or leave.
 	$effect(() => {
@@ -351,7 +376,7 @@
 	});
 
 	onDestroy(() => {
-		call.stop();
+		call.leave();
 		session.disconnect();
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
 		if (subsUrl) URL.revokeObjectURL(subsUrl);
@@ -401,21 +426,23 @@
 	const callText = $derived(
 		call.status === 'connecting'
 			? m.call_connecting()
-			: call.status === 'waiting'
-				? m.call_waiting()
-				: call.status === 'failed'
-					? m.call_failed()
-					: call.status === 'off' && call.endedBy
-						? m.call_ended({ name: names[call.endedBy] ?? '' })
-						: call.status === 'denied'
-							? {
-									blocked: m.call_denied(),
-									'not-found': m.call_not_found(),
-									'in-use': m.call_in_use(),
-									insecure: m.call_insecure(),
-									other: m.call_other()
-								}[call.problem ?? 'other']
-							: null
+			: call.status === 'reconnecting'
+				? m.call_reconnecting()
+				: call.status === 'waiting'
+					? m.call_waiting()
+					: call.status === 'failed'
+						? m.call_failed()
+						: call.status === 'off' && call.endedBy
+							? m.call_ended({ name: names[call.endedBy] ?? '' })
+							: call.status === 'denied'
+								? {
+										blocked: m.call_denied(),
+										'not-found': m.call_not_found(),
+										'in-use': m.call_in_use(),
+										insecure: m.call_insecure(),
+										other: m.call_other()
+									}[call.problem ?? 'other']
+								: null
 	);
 	const statusText = $derived(
 		session.status === 'connecting'

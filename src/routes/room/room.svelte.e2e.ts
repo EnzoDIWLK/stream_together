@@ -172,3 +172,64 @@ test('in full screen the controls fade out, and the chat stays beside the film',
 	await vicky.keyboard.press('Enter');
 	await expect(sidebar.getByLabel('Message')).toBeFocused();
 });
+
+test('the call survives a reload and a dropped site connection', async ({
+	browser,
+	browserName
+}) => {
+	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	test.setTimeout(150_000);
+	const { enzo, vicky } = await couple(browser);
+	// Lets the test cut Vicky's connection to the site, as a network blip would.
+	await vicky.addInitScript(() => {
+		const sockets: WebSocket[] = [];
+		const Native = window.WebSocket;
+		window.WebSocket = class extends Native {
+			constructor(...args: ConstructorParameters<typeof WebSocket>) {
+				super(...args);
+				sockets.push(this);
+			}
+		};
+		(window as unknown as { dropSite: () => void }).dropSite = () =>
+			sockets.forEach((s) => s.close());
+	});
+	await openPrivateRoom(enzo);
+	await openPrivateRoom(vicky);
+	await expect(enzo.getByText('Here: Vicky')).toBeVisible();
+	await enzo.getByRole('button', { name: 'Start video call' }).click();
+	await expect(enzo.getByRole('button', { name: 'End call' })).toBeVisible();
+	await vicky.getByRole('button', { name: 'Start video call' }).click();
+	const seesPicture = (page: typeof enzo) =>
+		expect
+			.poll(
+				() =>
+					page
+						.locator('[data-remote-video]')
+						.first()
+						.evaluate((v: HTMLVideoElement) => v.videoWidth)
+						.catch(() => 0),
+				{ timeout: 30_000 }
+			)
+			.toBeGreaterThan(0);
+	await seesPicture(enzo);
+	await seesPicture(vicky);
+
+	// Vicky reloads: Enzo's call isn't ended, and hers comes back by itself.
+	await vicky.reload();
+	await expect(vicky.getByRole('button', { name: 'End call' })).toBeVisible({ timeout: 20_000 });
+	await expect(enzo.getByText('ended the call', { exact: false })).toHaveCount(0);
+	await expect(enzo.getByRole('button', { name: 'End call' })).toBeVisible();
+	await seesPicture(vicky);
+	await seesPicture(enzo);
+
+	// Vicky's connection to the site drops: the call itself keeps going on both sides.
+	await vicky.evaluate(() => (window as unknown as { dropSite: () => void }).dropSite());
+	await expect(vicky.getByText('Connection lost', { exact: false })).toBeVisible();
+	await expect(vicky.locator('[data-remote-video]')).toHaveCount(1);
+	await expect(enzo.locator('[data-remote-video]')).toHaveCount(1);
+	await expect(vicky.getByText('Here: Enzo')).toBeVisible({ timeout: 20_000 });
+	await expect(vicky.locator('[data-remote-video]')).toHaveCount(1);
+	await seesPicture(vicky);
+	await seesPicture(enzo);
+	await expect(enzo.getByRole('button', { name: 'End call' })).toBeVisible();
+});
