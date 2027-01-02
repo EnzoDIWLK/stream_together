@@ -72,7 +72,7 @@
 		{m.settings_title()}
 	</h1>
 
-	<form method="POST" action="?/profile" class={card} use:enhance={keep()} novalidate>
+	<form method="POST" action="?/profile" class={card} {@attach enhance(keep())} novalidate>
 		<h2 class="m-0 text-heading-m">{m.settings_profile_title()}</h2>
 		<Field
 			id="name"
@@ -136,7 +136,7 @@
 		</div>
 	</form>
 
-	<form method="POST" action="?/sky" class={card} use:enhance={keep()}>
+	<form method="POST" action="?/sky" class={card} {@attach enhance(keep())}>
 		<h2 class="m-0 text-heading-m">{m.settings_sky_title()}</h2>
 		<p class="m-0 text-body-m text-ink-2">{m.settings_sky_hint()}</p>
 		<fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
@@ -170,7 +170,7 @@
 		</div>
 	</form>
 
-	<form method="POST" action="?/password" class={card} use:enhance novalidate>
+	<form method="POST" action="?/password" class={card} {@attach enhance()} novalidate>
 		<h2 class="m-0 text-heading-m">{m.settings_password_title()}</h2>
 		<Field id="current" label={m.settings_password_current()} error={passwordError}>
 			{#snippet children({ id, describedBy, invalid })}
@@ -229,7 +229,7 @@
 			method="POST"
 			action="?/import"
 			enctype="multipart/form-data"
-			use:enhance
+			{@attach enhance()}
 			class="flex flex-col gap-3 border-t border-line pt-5"
 			novalidate
 		>
@@ -270,7 +270,7 @@
 	<form
 		method="POST"
 		action="?/delete"
-		use:enhance
+		{@attach enhance()}
 		class="flex flex-col gap-5 rounded-2xl border-2 border-[var(--color-border-error)] p-6 sm:p-8"
 		novalidate
 	>

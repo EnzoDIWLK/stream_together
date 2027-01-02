@@ -74,9 +74,11 @@
 		<form
 			method="POST"
 			action="?/freeHours"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
+			{@attach enhance(
+				() =>
+					({ update }) =>
+						update({ reset: false })
+			)}
 			class="flex flex-col gap-3 pt-3"
 		>
 			<p class="m-0 text-body-s text-on-tint">

@@ -85,10 +85,9 @@
 							method="POST"
 							action="?/import"
 							class="flex flex-wrap items-end gap-3"
-							use:enhance={() =>
-								async ({ update }) => {
-									await update({ reset: false });
-								}}
+							{@attach enhance(() => async ({ update }) => {
+								await update({ reset: false });
+							})}
 						>
 							<input type="hidden" name="name" value={item.name} />
 							<div class="flex min-w-[14rem] flex-1 flex-col gap-1.5">

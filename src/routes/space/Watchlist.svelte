@@ -47,7 +47,7 @@
 		<ul class="m-0 flex list-none flex-col gap-3.5 p-0">
 			{#each films as film (film.id)}
 				<li class="flex items-start gap-3 border-b border-line pb-3">
-					<form method="POST" action="?/watched" use:enhance>
+					<form method="POST" action="?/watched" {@attach enhance()}>
 						<input type="hidden" name="id" value={film.id} />
 						<input type="hidden" name="watched" value={film.watchedAt ? 'no' : 'yes'} />
 						<button
@@ -85,7 +85,7 @@
 						<span class="text-body-s {film.watchedAt ? 'text-ink-3' : 'text-ink-success'}">
 							{status(film)}
 						</span>
-						<form method="POST" action="?/removeFilm" use:enhance>
+						<form method="POST" action="?/removeFilm" {@attach enhance()}>
 							<input type="hidden" name="id" value={film.id} />
 							<button
 								type="submit"
@@ -106,7 +106,7 @@
 	<form
 		method="POST"
 		action="?/addFilm"
-		use:enhance
+		{@attach enhance()}
 		class="mt-auto flex flex-col gap-2 pt-1"
 		novalidate
 	>

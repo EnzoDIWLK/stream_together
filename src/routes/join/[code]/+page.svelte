@@ -44,7 +44,7 @@
 		</div>
 		<div class={card}>
 			{#if data.signedIn}
-				<form method="POST" use:enhance>
+				<form method="POST" {@attach enhance()}>
 					<button type="submit" class={primaryButton}>{m.join_submit({ name })}</button>
 				</form>
 			{:else}

@@ -49,7 +49,7 @@
 		</p>
 	</div>
 
-	<form method="POST" class={card} use:enhance novalidate>
+	<form method="POST" class={card} {@attach enhance()} novalidate>
 		{#if form && 'limited' in form}
 			<p class="m-0 rounded-xl bg-tint px-4 py-3 text-ink-error" role="alert">
 				{m.error_signup_limited()}

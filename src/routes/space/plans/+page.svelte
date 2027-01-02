@@ -57,7 +57,7 @@
 						<span class="text-body-m text-ink-2">{plan.title}</span>
 						<span class="flex items-center gap-3 text-body-s text-ink-3">
 							{when(plan.startsAt, space.me.timeZone)}
-							<form method="POST" action="?/deletePlan" use:enhance>
+							<form method="POST" action="?/deletePlan" {@attach enhance()}>
 								<input type="hidden" name="id" value={plan.id} />
 								<button
 									type="submit"

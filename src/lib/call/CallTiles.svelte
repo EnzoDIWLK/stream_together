@@ -24,8 +24,21 @@
 	};
 
 	/** Plays a camera stream in a <video> as soon as it is on the page. */
+	/**
+	 * Plays another person's camera and voice. Started from code rather than `autoplay`: if the
+	 * browser refuses sound before a click (after a reload, say), it starts at the next click or key.
+	 */
 	const playStream = (stream: MediaStream) => (el: HTMLVideoElement) => {
 		el.srcObject = stream;
+		const retry = () => void el.play().catch(() => undefined);
+		el.play().catch(() => {
+			window.addEventListener('pointerdown', retry, { once: true });
+			window.addEventListener('keydown', retry, { once: true });
+		});
+		return () => {
+			window.removeEventListener('pointerdown', retry);
+			window.removeEventListener('keydown', retry);
+		};
 	};
 	const remotes = $derived(Object.entries(call.remoteStreams));
 
@@ -176,7 +189,6 @@
 					{@attach voiceLevel}
 					data-remote-video
 					class="pointer-events-none w-full object-cover {stage ? 'aspect-video' : 'aspect-[4/3]'}"
-					autoplay
 					playsinline
 				></video>
 				<figcaption class="absolute bottom-1 left-2 text-xs font-semibold text-white drop-shadow">
