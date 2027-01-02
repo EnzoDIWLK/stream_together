@@ -6,11 +6,12 @@ import {
 	statSync,
 	unlinkSync
 } from 'node:fs';
-import { rename, unlink } from 'node:fs/promises';
+import { open, rename, unlink } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
+import { fingerprintOf } from '#lib/sync/fingerprint.js';
 import type { Db } from './db';
 import { newId } from './tokens';
 
@@ -298,6 +299,39 @@ export function parseRange(
 	}
 	if (start > end || start >= size) return 'invalid';
 	return { start, end };
+}
+
+/**
+ * Content-Disposition that saves a film under its title. The plain name is for old browsers;
+ * filename* carries accents and Chinese characters.
+ */
+export function downloadHeader(film: { title: string; file: string }): string {
+	const title = film.title
+		// Characters that Windows, macOS or Linux don't allow in file names.
+		.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ')
+		.replace(/\s+/g, ' ')
+		.replace(/^[. ]+|[. ]+$/g, '');
+	const name = `${title || 'film'}${extname(film.file)}`;
+	const plain = name.replace(/[^\x20-\x7e]/g, '_').replace(/%/g, '_');
+	const encoded = encodeURIComponent(name.toWellFormed()).replace(
+		/['()*]/g,
+		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+	);
+	return `attachment; filename="${plain}"; filename*=UTF-8''${encoded}`;
+}
+
+/** The fingerprint of a film's file, the same a browser computes for a downloaded copy. */
+export async function filmFingerprint(film: { file: string; size: number }): Promise<string> {
+	const handle = await open(join(mediaDir(), film.file), 'r');
+	try {
+		return await fingerprintOf(film.size, async (start, end) => {
+			const bytes = new Uint8Array(end - start);
+			await handle.read(bytes, 0, bytes.length, start);
+			return bytes;
+		});
+	} finally {
+		await handle.close();
+	}
 }
 
 /** The film file as a web stream, whole or for a byte range. */
