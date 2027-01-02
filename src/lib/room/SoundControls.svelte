@@ -147,7 +147,23 @@
 				</div>
 			</div>
 		{/each}
-		{#if !sliders}
+		{#if sliders}
+			<label class="flex cursor-pointer items-start gap-3 text-sm text-on-band">
+				<input
+					type="checkbox"
+					class="mt-0.5 size-5 shrink-0 accent-[var(--color-bg-accent)]"
+					checked={sound.duck}
+					onchange={(e) => {
+						sound.duck = e.currentTarget.checked;
+						sound.save();
+					}}
+				/>
+				<span class="flex flex-col gap-0.5">
+					<span class="font-semibold">{m.sound_duck()}</span>
+					<span class="text-on-band-muted">{m.sound_duck_hint()}</span>
+				</span>
+			</label>
+		{:else}
 			<p class="m-0 text-sm text-on-band-muted">{m.sound_ios_hint()}</p>
 		{/if}
 	</div>

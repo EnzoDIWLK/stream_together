@@ -105,7 +105,9 @@ Choose **Sound** under the film to set your own mix:
 - **Film sound**: how loud the film is.
 - **{name}'s voice** (**Voices** in a guest room): how loud the people on the call are.
 
-Each has a slider and a mute button. It only changes what you hear, so you can turn the film down
+Each has a slider and a mute button. **Lower the film when someone talks** (on by default) drops
+the film to 40 % while a voice comes through on the call, then brings it back, so you hear each
+other without touching anything. The sound is only measured in your browser, never recorded. It only changes what you hear, so you can turn the film down
 and your partner up while they keep their own settings. Your choice is remembered on this device.
 On iPhone and iPad, the side buttons set the volume, so there you get the mute buttons only.
 

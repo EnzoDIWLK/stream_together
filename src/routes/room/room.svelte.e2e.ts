@@ -104,6 +104,8 @@ test('each person sets the film and the voices to their own level', async ({
 	const level = (el: typeof film) => el.evaluate((v: HTMLVideoElement) => [v.volume, v.muted]);
 
 	await vicky.getByText('Sound', { exact: true }).click();
+	// The fake microphone "talks": keep the film from dipping while it does, to read exact levels.
+	await vicky.getByLabel('Lower the film when someone talks').uncheck();
 	await vicky.getByRole('slider', { name: 'Film sound' }).fill('30');
 	await vicky.getByRole('slider', { name: "Enzo's voice" }).fill('80');
 	await expect.poll(() => level(film)).toEqual([0.3, false]);
@@ -232,4 +234,42 @@ test('the call survives a reload and a dropped site connection', async ({
 	await seesPicture(vicky);
 	await seesPicture(enzo);
 	await expect(enzo.getByRole('button', { name: 'End call' })).toBeVisible();
+});
+
+test('the film gets quieter while the other person talks, unless switched off', async ({
+	browser,
+	browserName
+}) => {
+	test.skip(browserName !== 'chromium', 'Fake camera flags are Chromium-only');
+	test.setTimeout(120_000);
+	const { enzo, vicky } = await couple(browser);
+	await openPrivateRoom(enzo);
+	await openPrivateRoom(vicky);
+	await enzo.getByLabel('Film file').setInputFiles('src/routes/room/fixtures/test-film.mp4');
+	await enzo.getByRole('button', { name: 'Send to Vicky' }).click();
+	await vicky.getByRole('button', { name: 'Watch test-film' }).click();
+	// Enzo's fake microphone "talks" for 1.5 s, then is quiet for 3 s (fixtures/voice.wav).
+	await enzo.getByRole('button', { name: 'Start video call' }).click();
+	await expect(vicky.locator('[data-remote-video]')).toHaveCount(1, { timeout: 20_000 });
+
+	const film = vicky.locator('video[preload="auto"]');
+	/** The film's volume, sampled for a few seconds. */
+	const volumes = async () => {
+		const seen: number[] = [];
+		for (let i = 0; i < 50; i++) {
+			seen.push(await film.evaluate((v: HTMLVideoElement) => v.volume));
+			await vicky.waitForTimeout(100);
+		}
+		return seen;
+	};
+	await expect
+		.poll(async () => Math.min(...(await volumes())), { timeout: 30_000 })
+		.toBeLessThan(0.5);
+	// And it comes back up between sentences.
+	expect(Math.max(...(await volumes()))).toBeGreaterThan(0.9);
+
+	await vicky.getByText('Sound', { exact: true }).click();
+	await vicky.getByLabel('Lower the film when someone talks').uncheck();
+	await vicky.waitForTimeout(1_500);
+	expect(Math.min(...(await volumes()))).toBe(1);
 });

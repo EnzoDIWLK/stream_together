@@ -71,6 +71,8 @@
 	"sound_unmute": "取消静音：{what}",
 	"sound_on": "开",
 	"sound_off": "已静音",
+	"sound_duck": "有人说话时降低电影音量",
+	"sound_duck_hint": "对方说话时电影音量降到 40%，说完后再恢复。",
 	"sound_ios_hint": "在 iPhone 和 iPad 上，音量由侧边按键控制。这里可以把电影或语音静音。",
 	"nav_space": "我们的空间",
 	"nav_signin": "登录",
