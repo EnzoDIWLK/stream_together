@@ -129,7 +129,7 @@ src/lib/server/           server-only code: db, auth, sessions, accounts, togeth
 src/lib/sync/             shared clock, playback maths, room session, fingerprints, subtitles
 src/lib/call/             WebRTC call session and its floating tiles
 src/lib/films/            upload and picker components
-src/lib/room/             chat panel and the overlay over the film
+src/lib/room/             chat panel, the overlay over the film, and each person's sound mix
 src/lib/time/             dual time, formats, sun position, zone coordinates (generated)
 src/lib/ui/               shared components (Field, Window, Sky) and class helpers
 src/lib/styles/           design tokens (light and dark)
