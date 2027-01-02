@@ -53,7 +53,7 @@
 							>
 								{m.plan_edit()}
 							</button>
-							<form method="POST" action="?/deletePlan" use:enhance>
+							<form method="POST" action="?/deletePlan" {@attach enhance()}>
 								<input type="hidden" name="id" value={plan.id} />
 								<button
 									type="submit"

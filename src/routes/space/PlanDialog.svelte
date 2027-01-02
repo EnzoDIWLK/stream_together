@@ -80,11 +80,10 @@
 	<form
 		method="POST"
 		action="?/addPlan"
-		use:enhance={() =>
-			async ({ result, update }) => {
-				await update();
-				if (result.type === 'success') dialog?.close();
-			}}
+		{@attach enhance(() => async ({ result, update }) => {
+			await update();
+			if (result.type === 'success') dialog?.close();
+		})}
 		class="grid gap-4 p-7 sm:grid-cols-[auto_1fr] sm:p-8"
 		novalidate
 	>

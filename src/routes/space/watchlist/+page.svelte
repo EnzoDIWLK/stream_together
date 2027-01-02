@@ -49,7 +49,7 @@
 			{#if watched.length}
 				<ul class="m-0 flex list-none flex-col gap-5 p-0">
 					{#each watched as film (film.id)}
-						{@const mine = reviewOf(film.id, space.me.id)}
+						{const mine = $derived(reviewOf(film.id, space.me.id))}
 						<li class="flex flex-col gap-2 border-b border-line pb-5">
 							<div class="flex flex-wrap items-baseline justify-between gap-2">
 								<span class="text-label-m">{film.title}</span>
@@ -58,7 +58,7 @@
 								</span>
 							</div>
 							{#each people as person (person.id)}
-								{@const r = reviewOf(film.id, person.id)}
+								{const r = $derived(reviewOf(film.id, person.id))}
 								{#if r && (r.rating || r.note)}
 									<div class="flex flex-col gap-0.5">
 										<span class="text-body-s text-ink-2">
@@ -86,9 +86,11 @@
 								<form
 									method="POST"
 									action="?/review"
-									use:enhance={() =>
-										({ update }) =>
-											update({ reset: false })}
+									{@attach enhance(
+										() =>
+											({ update }) =>
+												update({ reset: false })
+									)}
 									class="flex flex-col gap-3 pt-3"
 								>
 									<input type="hidden" name="id" value={film.id} />

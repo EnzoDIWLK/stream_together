@@ -28,7 +28,7 @@
 		{m.signin_title()}
 	</h1>
 
-	<form method="POST" class={card} use:enhance novalidate>
+	<form method="POST" class={card} {@attach enhance()} novalidate>
 		{#if data.invite}<input type="hidden" name="invite" value={data.invite} />{/if}
 		{#if data.next}<input type="hidden" name="next" value={data.next} />{/if}
 		{#if error}

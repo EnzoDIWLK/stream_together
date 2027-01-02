@@ -130,7 +130,7 @@
 		<form
 			method="POST"
 			action="?/join"
-			use:enhance
+			{@attach enhance()}
 			class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-7"
 		>
 			<Field

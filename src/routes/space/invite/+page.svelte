@@ -65,7 +65,7 @@
 				{@html link.qr}
 			</div>
 		{/if}
-		<form method="POST" use:enhance>
+		<form method="POST" {@attach enhance()}>
 			<button type="submit" class={link ? secondaryButton : primaryButton}>
 				{m.invite_create()}
 			</button>
