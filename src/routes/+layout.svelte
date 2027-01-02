@@ -23,6 +23,7 @@
 			? [
 					{ path: '/space', label: m.nav_home },
 					{ path: '/room', label: m.nav_room },
+					{ path: '/space/films', label: m.nav_films },
 					{ path: '/space/plans', label: m.nav_plans },
 					{ path: '/settings', label: m.nav_settings },
 					...(data.user.admin ? [{ path: '/admin', label: m.nav_admin }] : [])
@@ -34,12 +35,12 @@
 				]
 	);
 	const current = $derived(deLocalizeHref(page.url.pathname));
-	// Home (/space) is current only on itself; its sub-pages (Plans, watch list) have their own.
+	// Home (/space) isn't current on the sub-pages that have their own menu entry.
 	const isCurrent = (path: string) =>
 		!path.includes('#') &&
 		(current === path ||
 			(current.startsWith(`${path}/`) &&
-				!(path === '/space' && current.startsWith('/space/plans'))));
+				!(path === '/space' && /^\/space\/(plans|films)/.test(current))));
 	const onLanding = $derived(page.route.id === '/');
 
 	// Phone menu: closed after every navigation and with Escape.
@@ -130,7 +131,7 @@
 		{m.site_name()}
 	</a>
 
-	<nav aria-label={m.nav_main()} class="hidden items-center gap-1 md:flex">
+	<nav aria-label={m.nav_main()} class="hidden items-center gap-1 lg:flex">
 		{@render links(false)}
 		<span class="mx-2 h-5 w-px bg-line" aria-hidden="true"></span>
 		{@render languages(false)}
@@ -138,7 +139,7 @@
 
 	<button
 		type="button"
-		class="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-line-strong px-4 text-label-s text-ink md:hidden"
+		class="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-line-strong px-4 text-label-s text-ink lg:hidden"
 		aria-expanded={menuOpen}
 		aria-controls="phone-menu"
 		onclick={() => (menuOpen = !menuOpen)}
@@ -164,7 +165,7 @@
 		<nav
 			id="phone-menu"
 			aria-label={m.nav_main()}
-			class="absolute inset-x-3 top-full z-40 flex flex-col items-stretch gap-1 rounded-xl border border-line bg-surface p-3 shadow-raised md:hidden"
+			class="absolute inset-x-3 top-full z-40 flex flex-col items-stretch gap-1 rounded-xl border border-line bg-surface p-3 shadow-raised lg:hidden"
 		>
 			{@render links(true)}
 			<div class="mt-1 border-t border-line pt-1">{@render languages(true)}</div>

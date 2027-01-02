@@ -20,15 +20,24 @@ function toHex(bytes: ArrayBuffer): string {
 }
 
 /** "size:sha256" for a local file. */
-export async function fileFingerprint(file: Blob): Promise<string> {
-	const size = file.size;
+export const fileFingerprint = (file: Blob): Promise<string> =>
+	fingerprintOf(file.size, (start, end) => file.slice(start, end).arrayBuffer());
+
+/**
+ * The same fingerprint for a film read any other way: `read` returns bytes start (included) to
+ * end (excluded). The server uses it, so a downloaded copy matches the film it came from.
+ */
+export async function fingerprintOf(
+	size: number,
+	read: (start: number, end: number) => Promise<BlobPart>
+): Promise<string> {
 	const parts: BlobPart[] = [String(size)];
 	if (size <= SAMPLE_BYTES * 3) {
-		parts.push(await file.arrayBuffer());
+		parts.push(await read(0, size));
 	} else {
 		const middle = Math.floor(size / 2 - SAMPLE_BYTES / 2);
 		for (const start of [0, middle, size - SAMPLE_BYTES]) {
-			parts.push(await file.slice(start, start + SAMPLE_BYTES).arrayBuffer());
+			parts.push(await read(start, start + SAMPLE_BYTES));
 		}
 	}
 	const digest = await crypto.subtle.digest('SHA-256', await new Blob(parts).arrayBuffer());

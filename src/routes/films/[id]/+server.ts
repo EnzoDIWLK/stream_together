@@ -5,6 +5,7 @@ import {
 	canDelete,
 	canWatch,
 	deleteFilm,
+	downloadHeader,
 	filmStream,
 	getFilm,
 	isAdmin,
@@ -21,16 +22,26 @@ function viewer(locals: App.Locals) {
 	};
 }
 
-/** Streams a film, with byte ranges so the player can seek without downloading it all. */
-export const GET: RequestHandler = ({ locals, params, request }) => {
+/**
+ * Streams a film, with byte ranges so the player can seek without downloading it all.
+ * With ?download the browser saves it instead, under the film's title; the ranges and the ETag
+ * let it resume an interrupted download.
+ */
+export const GET: RequestHandler = ({ locals, params, request, url }) => {
 	const film = getFilm(db(), params.id);
 	if (!film || !canWatch(film, viewer(locals))) error(404, 'Not found');
+	// A film's file never changes, so its id is enough to recognise it.
+	const etag = `"${film.id}"`;
 	const headers: Record<string, string> = {
+		etag,
 		'content-type': film.mime,
 		'accept-ranges': 'bytes',
 		'cache-control': 'private, max-age=3600'
 	};
-	const range = parseRange(request.headers.get('range'), film.size);
+	if (url.searchParams.has('download')) headers['content-disposition'] = downloadHeader(film);
+	const ifRange = request.headers.get('if-range');
+	const range =
+		ifRange && ifRange !== etag ? null : parseRange(request.headers.get('range'), film.size);
 	if (range === 'invalid') {
 		return new Response(null, {
 			status: 416,

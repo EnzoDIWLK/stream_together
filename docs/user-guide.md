@@ -137,6 +137,15 @@ Some rules apply:
 - MP4 (H.264 and AAC) plays on every device, iPhones included. WebM, MOV and MKV work in some
   browsers only.
 
+### Downloading a film
+
+Open **Films** from the menu (you don't need to be in the room). It lists the film library and the
+films you sent each other, each with a **Download** button. The film is saved under its title.
+
+Download it before movie night, then open the saved file in the movie room with **Open a file on
+this device**. Your partner can play their own copy or stream it: the room treats both as the same
+file. This is the best choice on a slow connection, because nothing has to load while you watch.
+
 ## The video call
 
 In the movie room you can start a video call to see each other while you watch.
